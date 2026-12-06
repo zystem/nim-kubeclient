@@ -1,5 +1,5 @@
 # Package
-version       = "0.1.0"
+version       = "0.1.1"
 author        = "Andrii Zagriadskyi"
 description   = "Small Kubernetes API client for programs that run in a cluster: in-cluster config, paged list, get, create, delete"
 license       = "MIT"

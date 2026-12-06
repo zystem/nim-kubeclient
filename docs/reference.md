@@ -38,4 +38,5 @@ A transport that raises is reported as an error (`error` or `oFailed`), never as
 | page size | 200 | No limit on the number of pages. |
 | timeout | 30000 ms | Per request. |
 | TLS | verify peer | Always on for `https`; there is no switch to turn it off. |
-| retry | one reconnect | After an exception only, not after an HTTP error code. |
+| connection | one per request | No keep-alive: see [how-it-works](how-it-works.md). |
+| retry | one more attempt | After an exception only, not after an HTTP error code. |

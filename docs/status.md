@@ -12,11 +12,12 @@ Run on 2026-12-06 against a real API server (k3s v1.31.4 in a Docker container, 
 - The token file replaced while the program ran: the next request used the new token (the 403 of a token without rights came back as the server's own `forbidden` message in `error`).
 - A CA file of another authority: every list ended with `ok = false` and `certificate verify failed`.
 
+Run on 2026-12-06 for the GitHub workflow: the steps of `ci.yml` by hand in `ghcr.io/zystem/nim` 2.4.2 and 2.2.12 (from nim-alpine, pinned by digest), which also covers the Nim 2.2 floor: 27 tests, 0 failures on each. A first try in the official `nimlang/nim:2.2.4-alpine` (that tag holds Nim 2.2.6) found that on Nim 2.2 `std/net` `send` loops for ever when it writes the body of a request to a connection that the server has closed (fixed in 2.4): the transport kept connections, and the new test with a server that closes after every answer hung. Since 0.1.1 every request has a connection of its own. The workflow itself has not run on GitHub yet.
+
 Not run:
 
 - `get`, `create` and `remove` against a real API server (only `listAll` was run on one).
 - Running in a Pod with the mounted ServiceAccount (`inClusterConfig`).
 - A token that the kubelet rotates (the run above only replaced the file).
 - TLS is not covered by a test of this repository: it was run by hand, through imagepin.
-- Nim 2.2 (the `requires` floor); only 2.4.0 was used.
 - Large lists, and a 410 on a continue token from a real server (tested with a fake answer only).

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Nim 2.4.2 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
+    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_http needs python3 (tests/fake_apiserver.py).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        nim: ["2.4.2", "2.2.12"]
+        include:
+          - nim: "2.4.2"
+            image: ghcr.io/zystem/nim:2.4.2-alpine@sha256:cf5ea1b07d979a70b8dc0aec4481981bd345ddbc9306c3092d703e2e565f93d4
+          - nim: "2.2.12"
+            image: ghcr.io/zystem/nim:2.2.12-alpine@sha256:f5558330fc71a8dede2d500a09c6ab634e4e85a38bee9c078bb72d905b96305a
+    name: test (Nim ${{ matrix.nim }})
+    container: ${{ matrix.image }}
+    steps:
+      - run: apk add --no-cache gcc musl-dev openssl-dev git python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: nimble install --depsOnly -y
+      - run: nimble test
+      # the exit code is the first verdict; the XML is the second (a result file that is missing or not closed fails)
+      - run: python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http
+      - run: python3 -I tools/test_junit_check.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-${{ matrix.nim }}
+          path: build/test-results
+          retention-days: 14

@@ -10,12 +10,14 @@ let portFile = work / "port"
 let seenFile = work / "seen"
 var server: Process
 
-proc startServer() =
+proc startServer(mode = "") =
   removeDir work
   createDir work
   writeFile(tokenFile, "good-1\n")
-  server = startProcess("python3", args = ["-I", currentSourcePath().parentDir / "fake_apiserver.py", portFile, seenFile],
-    options = {poParentStreams, poUsePath})
+  var args = @["-I", currentSourcePath().parentDir / "fake_apiserver.py", portFile, seenFile]
+  if mode.len > 0:
+    args.add mode
+  server = startProcess("python3", args = args, options = {poParentStreams, poUsePath})
   for _ in 1 .. 100:
     if fileExists(portFile): return
     sleep 50
@@ -25,6 +27,7 @@ proc stopServer() =
   if server != nil:
     server.kill()
     discard server.waitForExit()
+    server = nil
   removeDir work
 
 suite "http":
@@ -66,3 +69,22 @@ suite "http":
     let r = c.getObject(Pods, "ns", "p1")
     check not r.found
     check r.error.len > 0
+
+suite "a server that closes the connection after every answer":
+  # Nim 2.2's std/net `send` loops for ever when it writes the body of a request
+  # to a connection that the server has closed (fixed in 2.4): every request
+  # must therefore use a connection of its own. Before that change this suite
+  # hung on Nim 2.2 and the CI job ran into its time limit.
+  setup:
+    if server == nil: startServer("close")   # the suite above has stopped its server
+  suiteTeardown:
+    stopServer()
+
+  test "many calls with a body, one after the other":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    for i in 1 .. 20:
+      check c.create(Secrets, "fresh", """{"a":1}""").outcome == oCreated
+      check c.getObject(Pods, "ns", "p1").found
+    var n = 0
+    let r = c.listAll(Pods, proc(o: JsonVal) = (inc n), pageSize = 2)
+    check r.ok and n == 5
