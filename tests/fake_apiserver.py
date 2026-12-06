@@ -1,5 +1,7 @@
 """A fake API server for t_http. Writes its port to the file in argv[1]
 (it binds port 0, so no port is chosen here) and the tokens it saw to argv[2].
+With "close" as argv[3] it speaks HTTP/1.0 and closes the connection after
+every answer, like a server whose keep-alive time or request limit ran out.
 
 Pods: 5 objects, served in pages with a continue token.
 POST /api/v1/namespaces/dup/secrets answers 409, anything else 201.
@@ -13,10 +15,11 @@ from urllib.parse import parse_qs, urlsplit
 
 PODS = ["p1", "p2", "p3", "p4", "p5"]
 tokens_file = sys.argv[2]
+closing = len(sys.argv) > 3 and sys.argv[3] == "close"
 
 
 class Handler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
+    protocol_version = "HTTP/1.0" if closing else "HTTP/1.1"
 
     def log_message(self, *args):
         pass

@@ -10,15 +10,17 @@ proc doRequest(client: HttpClient; meth: HttpMethod; url, body: string;
 
 proc newTransport*(cfg: ClusterConfig): Transport =
   ## The token file is read again for every request: a bound token is rotated.
-  ## If a request fails (the server closed an idle connection), the client
-  ## connects again and sends it once more.
+  ##
+  ## Every request has a connection of its own. A connection that is kept
+  ## runs into the server's idle time or request limit, and then Nim 2.2's
+  ## `std/net` `send` loops for ever when it writes the body of a request to
+  ## the closed socket (fixed in Nim 2.4). A failed request is sent once more.
   let timeout = if cfg.timeoutMs > 0: cfg.timeoutMs else: 30000
   let ctx =
     if cfg.caFile.len > 0:
       newContext(verifyMode = CVerifyPeer, caFile = cfg.caFile)
     else:
       newContext(verifyMode = CVerifyPeer)
-  var client = newHttpClient(sslContext = ctx, timeout = timeout)
   result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
     {.cast(gcsafe).}:
       var h = newHttpHeaders()
@@ -27,9 +29,12 @@ proc newTransport*(cfg: ClusterConfig): Transport =
         h["Content-Type"] = "application/json"
       if cfg.tokenFile.len > 0:
         h["Authorization"] = "Bearer " & readFile(cfg.tokenFile).strip()
-      try:
-        return doRequest(client, meth, url, body, h)
-      except CatchableError:
-        client.close()
-        client = newHttpClient(sslContext = ctx, timeout = timeout)
-        return doRequest(client, meth, url, body, h)
+      for attempt in 1 .. 2:
+        let client = newHttpClient(sslContext = ctx, timeout = timeout)
+        try:
+          return doRequest(client, meth, url, body, h)
+        except CatchableError:
+          if attempt == 2:
+            raise
+        finally:
+          client.close()
