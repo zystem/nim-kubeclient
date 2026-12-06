@@ -1,0 +1,5 @@
+build/
+nimcache/
+graphify-out/
+tests/t_*
+!tests/t_*.nim
