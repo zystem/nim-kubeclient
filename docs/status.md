@@ -6,10 +6,17 @@ Run on 2026-12-06, Nim 2.4.0, Linux:
 - The real transport against `tests/fake_apiserver.py` over plain HTTP: paging, token rotation, 401, 409, 404.
 - `examples/list_pods.nim` against the fake server: the output shown in the README.
 
+Run on 2026-12-06 against a real API server (k3s v1.31.4 in a Docker container, TLS with the cluster's own CA, a ServiceAccount token from `kubectl create token`), through imagepin 0.1.0, which uses this package:
+
+- `listAll` over `https` with `caFile` and a token file: 7 resources listed; 231 CronJobs read with the page size of 200, so the `continue` token of a real server works.
+- The token file replaced while the program ran: the next request used the new token (the 403 of a token without rights came back as the server's own `forbidden` message in `error`).
+- A CA file of another authority: every list ended with `ok = false` and `certificate verify failed`.
+
 Not run:
 
-- A real API server, in a cluster or with `kubectl proxy`.
-- TLS and the CA file (`https` is not covered by any test).
-- A rotated token on a real kubelet.
+- `get`, `create` and `remove` against a real API server (only `listAll` was run on one).
+- Running in a Pod with the mounted ServiceAccount (`inClusterConfig`).
+- A token that the kubelet rotates (the run above only replaced the file).
+- TLS is not covered by a test of this repository: it was run by hand, through imagepin.
 - Nim 2.2 (the `requires` floor); only 2.4.0 was used.
 - Large lists, and a 410 on a continue token from a real server (tested with a fake answer only).
