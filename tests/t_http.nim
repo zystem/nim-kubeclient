@@ -1,0 +1,68 @@
+## The real transport against tests/fake_apiserver.py (HTTP, no TLS).
+import std/[os, osproc, strutils]
+import unittest2
+import yyjson
+import kubeclient
+
+let work = getTempDir() / "kubeclient-t-http"
+let tokenFile = work / "token"
+let portFile = work / "port"
+let seenFile = work / "seen"
+var server: Process
+
+proc startServer() =
+  removeDir work
+  createDir work
+  writeFile(tokenFile, "good-1\n")
+  server = startProcess("python3", args = ["-I", currentSourcePath().parentDir / "fake_apiserver.py", portFile, seenFile],
+    options = {poParentStreams, poUsePath})
+  for _ in 1 .. 100:
+    if fileExists(portFile): return
+    sleep 50
+  raise newException(IOError, "the fake server did not start")
+
+proc stopServer() =
+  if server != nil:
+    server.kill()
+    discard server.waitForExit()
+  removeDir work
+
+suite "http":
+  setup:
+    if server == nil: startServer()
+  suiteTeardown:
+    stopServer()
+
+  test "paged list, with the token":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    var names: seq[string]
+    let r = c.listAll(Pods, proc(o: JsonVal) = (names.add o["metadata"].getStr("name")), pageSize = 2)
+    check r.ok
+    check names == @["p1", "p2", "p3", "p4", "p5"]
+
+  test "the token is read again for every request":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    writeFile(seenFile, "")
+    check c.getObject(Pods, "ns", "p1").found
+    writeFile(tokenFile, "good-2\n")
+    check c.getObject(Pods, "ns", "p2").found
+    check readFile(seenFile).splitLines()[0 .. 1] == @["Bearer good-1", "Bearer good-2"]
+
+  test "401 is an error that says why":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), ""))
+    let r = c.getObject(Pods, "ns", "p1")
+    check not r.found
+    check r.error == "Unauthorized"
+
+  test "create and remove":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    check c.create(Secrets, "fresh", """{"a":1}""").outcome == oCreated
+    check c.create(Secrets, "dup", """{"a":1}""").outcome == oExists
+    check c.remove(Secrets, "ns", "there").outcome == oDeleted
+    check c.remove(Secrets, "ns", "gone-1").outcome == oAbsent
+
+  test "a server that is not there is an error, after one retry":
+    let c = newClient(devConfig("http://127.0.0.1:1", ""))
+    let r = c.getObject(Pods, "ns", "p1")
+    check not r.found
+    check r.error.len > 0
