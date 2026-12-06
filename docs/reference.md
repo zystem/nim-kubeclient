@@ -25,9 +25,16 @@ Ready: `Namespaces`, `Pods`, `Secrets`, `ConfigMaps`, `ServiceAccounts`, `Deploy
 | `newClient(cfg)` / `newClient(apiBase, transport)` | A client. The second form is for tests. |
 | `listAll(r, onItem, namespace = "", labelSelector = "", fieldSelector = "", pageSize = 200)` | `ListResult{ok, objects, error}`. `namespace` "" lists all namespaces. The `JsonVal` in `onItem` is valid only during the call. |
 | `getObject(r, namespace, name)` | `GetResult{found, body, error}`. 404 is `found = false` with no error. |
-| `create(r, namespace, json)` | `WriteResult{outcome, code, detail}`: `oCreated` (200, 201, 202), `oExists` (409), else `oFailed`. |
-| `remove(r, namespace, name)` | `oDeleted` (200, 202), `oAbsent` (404), else `oFailed`. |
-| `statusMessage(body, code)` | The `message` of a Status object, or `HTTP <code>`. |
+| `create(r, namespace, json)` | `WriteResult{outcome, code, detail, reason}`: `oCreated` (200, 201, 202), `oExists` (409), else `oFailed`. |
+| `replace(r, namespace, name, json)` | PUT of the whole object. `oReplaced` (200, 201), `oConflict` (409: the `resourceVersion` in `json` is old; reread and try again, nothing is retried here), `oAbsent` (404), else `oFailed`. |
+| `remove(r, namespace, name, gracePeriodSeconds = -1, propagationPolicy = "")` | `oDeleted` (200, 202), `oAbsent` (404), else `oFailed`. `gracePeriodSeconds` -1 leaves the default of the object, 0 is at once. `propagationPolicy` is "", `Background`, `Foreground` or `Orphan`. With `Foreground` the object stays, with a finalizer, until the garbage collector has removed it, so a second `remove` right after answers `oDeleted` again. |
+| `podLog(namespace, name, container = "", tailLines = 40, limitBytes = 0, previous = false, timestamps = false)` | `GetResult` with the log as text in `body`. `tailLines` -1 asks for the whole log, 0 for no line. A Pod with more than one container needs `container` (the server answers 400 and `reason` is `BadRequest`). 404 is `found = false`. |
+| `statusInfo(body, code)` | `StatusInfo{code, reason, message}` of a Status object; `reason` is "" when the answer is not one. |
+| `statusMessage(body, code)` | The `message` of `statusInfo`. |
+
+Every result has `reason`, the `reason` of the Status the server sent: `AlreadyExists`, `NotFound`, `Forbidden`, `Unauthorized`, `Conflict`, `Invalid`, `BadRequest`, `Timeout`, ... Decide on it, not on the text of the message.
+
+`getObject`, `create`, `remove`, `replace` and `podLog` raise `ValueError` for a bad name, namespace, container or number, and send nothing (until 0.2.0 they answered with an error result for a bad name).
 
 A transport that raises is reported as an error (`error` or `oFailed`), never as an exception.
 

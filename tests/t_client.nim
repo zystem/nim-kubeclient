@@ -117,3 +117,100 @@ suite "get, create, remove":
     check statusMessage("", 502) == "HTTP 502"
     check statusMessage("""{"kind":"Status"}""", 400) == "HTTP 400"
     check statusMessage("""{"message":"m"}""", 400) == "m"
+
+suite "reason of a Status":
+  test "statusInfo reads code, reason and message":
+    let st = statusInfo("""{"kind":"Status","reason":"Forbidden","message":"no"}""", 403)
+    check st.code == 403 and st.reason == "Forbidden" and st.message == "no"
+
+  test "an answer that is not a Status has no reason and the message HTTP <code>":
+    let st = statusInfo("<html>", 502)
+    check st.reason == "" and st.message == "HTTP 502"
+
+  test "the reason is on every kind of result":
+    let seen = Seen()
+    let c = newClient("http://k", fake(seen, {
+      "GET /api/v1/pods?limit=200": HttpResult(code: 403, body: """{"reason":"Forbidden","message":"f"}"""),
+      "GET /api/v1/namespaces/a/pods/x": HttpResult(code: 401, body: """{"reason":"Unauthorized","message":"u"}"""),
+      "POST /api/v1/namespaces/a/secrets": HttpResult(code: 409, body: """{"reason":"AlreadyExists","message":"e"}"""),
+      "POST /api/v1/namespaces/b/secrets": HttpResult(code: 422, body: """{"reason":"Invalid","message":"i"}"""),
+      "DELETE /api/v1/namespaces/a/secrets/y": HttpResult(code: 404, body: """{"reason":"NotFound","message":"n"}""")}.toTable))
+    check c.listAll(Pods, proc(o: JsonVal) = discard).reason == "Forbidden"
+    check c.getObject(Pods, "a", "x").reason == "Unauthorized"
+    check c.create(Secrets, "a", "{}").reason == "AlreadyExists"
+    check c.create(Secrets, "b", "{}").reason == "Invalid"
+    check c.remove(Secrets, "a", "y").reason == "NotFound"
+
+suite "replace":
+  test "replaced, conflict, absent, failed; the body is sent as it is":
+    let seen = Seen()
+    let c = newClient("http://k", fake(seen, {
+      "PUT /api/v1/namespaces/a/configmaps/ok": HttpResult(code: 200, body: "{}"),
+      "PUT /api/v1/namespaces/a/configmaps/old": HttpResult(code: 409,
+        body: """{"reason":"Conflict","message":"the object has been modified"}"""),
+      "PUT /api/v1/namespaces/a/configmaps/gone": HttpResult(code: 404, body: """{"reason":"NotFound"}"""),
+      "PUT /api/v1/namespaces/a/configmaps/bad": HttpResult(code: 422,
+        body: """{"reason":"Invalid","message":"data too big"}""")}.toTable))
+    check c.replace(ConfigMaps, "a", "ok", """{"x":1}""").outcome == oReplaced
+    check seen.bodies[0] == """{"x":1}"""
+    let conflict = c.replace(ConfigMaps, "a", "old", "{}")
+    check conflict.outcome == oConflict and conflict.reason == "Conflict" and "modified" in conflict.detail
+    check c.replace(ConfigMaps, "a", "gone", "{}").outcome == oAbsent
+    let bad = c.replace(ConfigMaps, "a", "bad", "{}")
+    check bad.outcome == oFailed and bad.reason == "Invalid" and bad.detail == "data too big"
+
+  test "a bad name is refused, not sent":
+    let c = newClient("http://k", proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      raise newException(IOError, "must not be called"))
+    expect ValueError: discard c.replace(ConfigMaps, "a", "A/b", "{}")
+    expect ValueError: discard c.getObject(Pods, "a", "A/b")
+    expect ValueError: discard c.create(Secrets, "../b", "{}")
+    expect ValueError: discard c.remove(Pods, "a", "A/b")
+
+suite "remove options":
+  test "grace period and propagation go in the query":
+    let seen = Seen()
+    let c = newClient("http://k", fake(seen, {
+      "DELETE /api/v1/namespaces/a/pods/x": HttpResult(code: 200, body: "{}"),
+      "DELETE /api/v1/namespaces/a/pods/x?gracePeriodSeconds=0": HttpResult(code: 200, body: "{}"),
+      "DELETE /api/v1/namespaces/a/pods/x?gracePeriodSeconds=30&propagationPolicy=Foreground": HttpResult(code: 202, body: "{}"),
+      "DELETE /api/v1/namespaces/a/pods/x?propagationPolicy=Background": HttpResult(code: 200, body: "{}")}.toTable))
+    check c.remove(Pods, "a", "x").outcome == oDeleted
+    check c.remove(Pods, "a", "x", gracePeriodSeconds = 0).outcome == oDeleted
+    check c.remove(Pods, "a", "x", gracePeriodSeconds = 30, propagationPolicy = "Foreground").outcome == oDeleted
+    check c.remove(Pods, "a", "x", propagationPolicy = "Background").outcome == oDeleted
+    check seen.calls.len == 4
+
+  test "values that the server does not know are refused, not sent":
+    let c = newClient("http://k", proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      raise newException(IOError, "must not be called"))
+    expect ValueError: discard c.remove(Pods, "a", "x", gracePeriodSeconds = -2)
+    expect ValueError: discard c.remove(Pods, "a", "x", propagationPolicy = "Later")
+
+suite "log of a Pod":
+  test "the text comes back as it is, with the query":
+    let seen = Seen()
+    let c = newClient("http://k", fake(seen, {
+      "GET /api/v1/namespaces/a/pods/p/log?tailLines=40": HttpResult(code: 200, body: "a\nb\n"),
+      "GET /api/v1/namespaces/a/pods/p/log?container=main&tailLines=5&limitBytes=100&previous=true&timestamps=true":
+        HttpResult(code: 200, body: "x"),
+      "GET /api/v1/namespaces/a/pods/p/log": HttpResult(code: 200, body: "whole"),
+      "GET /api/v1/namespaces/a/pods/q/log?tailLines=40": HttpResult(code: 404, body: """{"reason":"NotFound"}"""),
+      "GET /api/v1/namespaces/a/pods/m/log?tailLines=40": HttpResult(code: 400,
+        body: """{"reason":"BadRequest","message":"a container name must be specified"}""")}.toTable))
+    let r = c.podLog("a", "p")
+    check r.found and r.body == "a\nb\n"
+    check c.podLog("a", "p", container = "main", tailLines = 5, limitBytes = 100, previous = true, timestamps = true).body == "x"
+    check c.podLog("a", "p", tailLines = -1).body == "whole"
+    let q = c.podLog("a", "q")
+    check not q.found and q.error == "" and q.reason == "NotFound"
+    let m = c.podLog("a", "m")
+    check not m.found and m.reason == "BadRequest" and "container name" in m.error
+
+  test "bad input is refused, not sent":
+    let c = newClient("http://k", proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+      raise newException(IOError, "must not be called"))
+    expect ValueError: discard c.podLog("a", "p", container = "a/b")
+    expect ValueError: discard c.podLog("a", "p", tailLines = -2)
+    expect ValueError: discard c.podLog("a", "p", limitBytes = -1)
+    expect ValueError: discard c.podLog("a", "../p")

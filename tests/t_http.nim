@@ -64,6 +64,29 @@ suite "http":
     check c.remove(Secrets, "ns", "there").outcome == oDeleted
     check c.remove(Secrets, "ns", "gone-1").outcome == oAbsent
 
+  test "replace: replaced, conflict, absent":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    check c.replace(ConfigMaps, "ns", "cm", """{"metadata":{"resourceVersion":"7"}}""").outcome == oReplaced
+    let conflict = c.replace(ConfigMaps, "ns", "cm", """{"metadata":{"resourceVersion":"old"}}""")
+    check conflict.outcome == oConflict and conflict.reason == "Conflict"
+    check c.replace(ConfigMaps, "ns", "gone-1", "{}").outcome == oAbsent
+
+  test "delete options reach the server":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    check c.remove(Pods, "ns", "p1", gracePeriodSeconds = 0, propagationPolicy = "Background").outcome == oDeleted
+    check readFile(seenFile & ".req").strip() == "DELETE /api/v1/namespaces/ns/pods/p1?gracePeriodSeconds=0&propagationPolicy=Background"
+
+  test "the log is text, tailLines and limitBytes are honoured, a missing container is a 400":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    let r = c.podLog("ns", "p1", tailLines = 3)
+    check r.found and r.body == "line 8\nline 9\nline 10\n"
+    check c.podLog("ns", "p1", tailLines = -1).body.splitLines().len == 11   # 10 lines and the empty one after the last
+    check c.podLog("ns", "p1", tailLines = -1, limitBytes = 6).body == "line 1"
+    check not c.podLog("ns", "nope").found
+    let multi = c.podLog("ns", "multi")
+    check not multi.found and multi.reason == "BadRequest" and "container name" in multi.error
+    check c.podLog("ns", "multi", container = "a").found
+
   test "a server that is not there is an error, after one retry":
     let c = newClient(devConfig("http://127.0.0.1:1", ""))
     let r = c.getObject(Pods, "ns", "p1")
