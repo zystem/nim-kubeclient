@@ -6,7 +6,12 @@ every answer, like a server whose keep-alive time or request limit ran out.
 Pods: 5 objects, served in pages with a continue token.
 POST /api/v1/namespaces/dup/secrets answers 409, anything else 201.
 DELETE answers 404 for a name that starts with "gone", else 200.
+PUT answers 200; 409 (Conflict) when the body holds "resourceVersion":"old"; 404 for "gone*".
+GET .../pods/<name>/log answers text/plain (10 lines, honours tailLines and limitBytes);
+the pod "multi" wants ?container=, and a request that does not accept text/plain gets 406
+(a stricter server than k3s, which answers 200; this keeps the Accept header of the client honest).
 A request without "Bearer good*" gets 401.
+The last request line ("METHOD path?query") is kept in the file <argv[2]>.req.
 """
 import json
 import sys
@@ -33,6 +38,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def authorized(self):
+        with open(tokens_file + ".req", "w") as f:
+            f.write(self.command + " " + self.path + "\n")
         auth = self.headers.get("Authorization", "")
         with open(tokens_file, "a") as f:
             f.write(auth + "\n")
@@ -53,6 +60,30 @@ class Handler(BaseHTTPRequestHandler):
             nxt = str(start + limit) if start + limit < len(PODS) else ""
             self.reply(200, {"metadata": {"continue": nxt},
                              "items": [{"metadata": {"name": n}} for n in chunk]})
+        elif u.path.startswith("/api/v1/namespaces/ns/pods/") and u.path.endswith("/log"):
+            accept = self.headers.get("Accept", "")
+            if "text/plain" not in accept and "*/*" not in accept:
+                return self.reply(406, {"kind": "Status", "reason": "NotAcceptable", "message": "only JSON accepted"})
+            name = u.path.split("/")[-2]
+            if name not in PODS + ["multi"]:
+                return self.reply(404, {"kind": "Status", "reason": "NotFound", "message": "pod not found"})
+            if name == "multi" and "container" not in q:
+                return self.reply(400, {"kind": "Status", "reason": "BadRequest",
+                                        "message": "a container name must be specified for pod multi, choose one of: [a b]"})
+            lines = ["line %d" % i for i in range(1, 11)]
+            if "tailLines" in q:
+                n = int(q["tailLines"][0])
+                lines = lines[len(lines) - n:] if n < len(lines) else lines
+                if n == 0:
+                    lines = []
+            body = ("\n".join(lines) + ("\n" if lines else "")).encode()
+            if "limitBytes" in q:
+                body = body[: int(q["limitBytes"][0])]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif u.path.startswith("/api/v1/namespaces/ns/pods/"):
             name = u.path.rsplit("/", 1)[1]
             if name in PODS:
@@ -68,15 +99,29 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         self.rfile.read(n)
         if "/namespaces/dup/" in self.path:
-            self.reply(409, {"kind": "Status", "message": "already exists"})
+            self.reply(409, {"kind": "Status", "reason": "AlreadyExists", "message": "already exists"})
         else:
             self.reply(201, {})
+
+    def do_PUT(self):
+        if not self.authorized():
+            return
+        n = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(n).decode()
+        name = self.path.split("?")[0].rsplit("/", 1)[1]
+        if name.startswith("gone"):
+            self.reply(404, {"kind": "Status", "reason": "NotFound", "message": "not found"})
+        elif '"resourceVersion":"old"' in body:
+            self.reply(409, {"kind": "Status", "reason": "Conflict",
+                             "message": "the object has been modified; please apply your changes to the latest version"})
+        else:
+            self.reply(200, {})
 
     def do_DELETE(self):
         if not self.authorized():
             return
-        if self.path.rsplit("/", 1)[1].startswith("gone"):
-            self.reply(404, {"kind": "Status", "message": "not found"})
+        if self.path.split("?")[0].rsplit("/", 1)[1].startswith("gone"):
+            self.reply(404, {"kind": "Status", "reason": "NotFound", "message": "not found"})
         else:
             self.reply(200, {})
 

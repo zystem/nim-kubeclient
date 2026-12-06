@@ -24,7 +24,10 @@ proc newTransport*(cfg: ClusterConfig): Transport =
   result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
     {.cast(gcsafe).}:
       var h = newHttpHeaders()
-      h["Accept"] = "application/json"
+      # JSON for the objects; the log of a Pod is text/plain. k3s 1.31 answers
+      # the log with 200 to a request that accepts only JSON as well (checked
+      # by hand), but a server need not.
+      h["Accept"] = "application/json, text/plain;q=0.9, */*;q=0.8"
       if body.len > 0:
         h["Content-Type"] = "application/json"
       if cfg.tokenFile.len > 0:

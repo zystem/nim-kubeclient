@@ -14,9 +14,12 @@ Run on 2026-12-06 against a real API server (k3s v1.31.4 in a Docker container, 
 
 Run on 2026-12-06 for the GitHub workflow: the steps of `ci.yml` by hand in `ghcr.io/zystem/nim` 2.4.2 and 2.2.12 (from nim-alpine, pinned by digest), which also covers the Nim 2.2 floor: 27 tests, 0 failures on each. A first try in the official `nimlang/nim:2.2.4-alpine` (that tag holds Nim 2.2.6) found that on Nim 2.2 `std/net` `send` loops for ever when it writes the body of a request to a connection that the server has closed (fixed in 2.4): the transport kept connections, and the new test with a server that closes after every answer hung. Since 0.1.1 every request has a connection of its own. The workflow itself has not run on GitHub yet.
 
+Run on 2026-12-06 for 0.2.0 against a real API server (k3s v1.31.4 in Docker, https with the cluster CA, a ServiceAccount token that may only use configmaps, pods and pods/log in one namespace), with `examples/api_demo.nim`: create (201), create again (`oExists`, reason `AlreadyExists`), replace (`oReplaced`), replace with the old `resourceVersion` (`oConflict`, reason `Conflict`), replace of a missing object (`oAbsent`), the last 3 lines of the log of a running Pod, `limitBytes`, the log of a missing Pod (`NotFound`), `remove` with `gracePeriodSeconds = 0` and `Foreground` (`oDeleted`), and a get that the token may not do (`Forbidden`, with the message of the server). The same calls pass the tests with the fake server on Nim 2.4.2 and 2.2.12.
+
 Not run:
 
-- `get`, `create` and `remove` against a real API server (only `listAll` was run on one).
+- `podLog` of a Pod with more than one container, `previous=true`, and a Pod that has not started, against a real server (the fake server covers the 400).
+- `replace` of a Secret (a ConfigMap was used).
 - Running in a Pod with the mounted ServiceAccount (`inClusterConfig`).
 - A token that the kubelet rotates (the run above only replaced the file).
 - TLS is not covered by a test of this repository: it was run by hand, through imagepin.
