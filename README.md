@@ -58,7 +58,7 @@ if not res.ok:
   echo "incomplete list: ", res.error               # do not act on what you saw
 ```
 
-Build with `-d:ssl --threads:on`. Add to your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#v0.2.0"` (a tag, never a branch; nimble warns "underspecified version" for it).
+Build with `-d:ssl --threads:on`. Add to your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#v0.2.1"` (a tag, never a branch; nimble warns "underspecified version" for it).
 
 ## Words
 

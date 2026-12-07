@@ -36,7 +36,9 @@ Every result has `reason`, the `reason` of the Status the server sent: `AlreadyE
 
 `getObject`, `create`, `remove`, `replace` and `podLog` raise `ValueError` for a bad name, namespace, container or number, and send nothing (until 0.2.0 they answered with an error result for a bad name).
 
-A transport that raises is reported as an error (`error` or `oFailed`), never as an exception.
+A transport that raises is reported as an error (`error` or `oFailed`), never as an exception. That holds for the `IndexDefect` of `std/httpclient` too (an answer cut short): it is turned into an `IOError`, and the request is sent once more.
+
+`tlsContextsInUse()` is the number of TLS contexts that transports made and that are still alive; a client holds one, and it is destroyed when the client is dropped. It is for tests.
 
 ## Defaults
 
@@ -44,6 +46,6 @@ A transport that raises is reported as an error (`error` or `oFailed`), never as
 |---|---|---|
 | page size | 200 | No limit on the number of pages. |
 | timeout | 30000 ms | Per request. |
-| TLS | verify peer | Always on for `https`; there is no switch to turn it off. |
+| TLS | verify peer | Always on for `https`; there is no switch to turn it off. One context for each client, destroyed with it. |
 | connection | one per request | No keep-alive: see [how-it-works](how-it-works.md). |
 | retry | one more attempt | After an exception only, not after an HTTP error code. |

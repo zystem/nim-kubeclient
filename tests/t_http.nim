@@ -111,3 +111,35 @@ suite "a server that closes the connection after every answer":
     var n = 0
     let r = c.listAll(Pods, proc(o: JsonVal) = (inc n), pageSize = 2)
     check r.ok and n == 5
+
+suite "a server that cuts its answer short":
+  # std/httpclient indexes the parts of the status line: an answer that is not whole is an IndexDefect, which would end the program of the caller.
+  setup:
+    if server == nil: startServer("cutshort")
+  suiteTeardown:
+    stopServer()
+
+  test "it is a failed call, not a Defect":
+    # a Defect that reaches the test is reported by unittest2 as a passed test with the rest of the body skipped, so it is caught here and checked
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    var defect = ""
+    var g: GetResult
+    var l: ListResult
+    try:
+      g = c.getObject(Pods, "ns", "p1")
+      l = c.listAll(Pods, proc(o: JsonVal) = discard, pageSize = 2)
+    except Defect as e:
+      defect = e.msg
+    check defect == ""
+    check not g.found and "cut short" in g.error
+    check not l.ok and "cut short" in l.error
+
+suite "the TLS context goes with the client":
+  test "a context is made for a client and destroyed when the client is dropped":
+    let before = tlsContextsInUse()
+    block:
+      var clients: seq[Client]
+      for i in 1 .. 20:
+        clients.add newClient(devConfig("http://127.0.0.1:1", ""))
+      check tlsContextsInUse() == before + 20
+    check tlsContextsInUse() == before
