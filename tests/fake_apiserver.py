@@ -11,6 +11,8 @@ GET .../pods/<name>/log answers text/plain (10 lines, honours tailLines and limi
 the pod "multi" wants ?container=, and a request that does not accept text/plain gets 406
 (a stricter server than k3s, which answers 200; this keeps the Accept header of the client honest).
 A request without "Bearer good*" gets 401.
+With "cutshort" as argv[3] every GET is answered with a status line that is cut short ("HTTP/1.1" and nothing after it), which
+std/httpclient reads with an index that does not exist.
 The last request line ("METHOD path?query") is kept in the file <argv[2]>.req.
 """
 import json
@@ -21,6 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 PODS = ["p1", "p2", "p3", "p4", "p5"]
 tokens_file = sys.argv[2]
 closing = len(sys.argv) > 3 and sys.argv[3] == "close"
+cutshort = len(sys.argv) > 3 and sys.argv[3] == "cutshort"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -125,6 +128,12 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(200, {})
 
+
+if cutshort:
+    def cut(self):
+        self.wfile.write(b"HTTP/1.1\r\n\r\n")
+        self.close_connection = True
+    Handler.do_GET = cut
 
 srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 with open(sys.argv[1] + ".tmp", "w") as f:
