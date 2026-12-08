@@ -30,7 +30,9 @@ Run on 2026-12-08 for 0.3.0 (BearSSL through `bearssl_tls` in place of OpenSSL),
 
 Found on the way: `yyjson` puts `-std=c99` on every C file of the program, and under it `gtls.c` of `bearssl_tls` (and of nimgrpc) had `strdup` without a declaration: the pointer was cut to 32 bits and `addTrustedCa` crashed. The fix (`_POSIX_C_SOURCE` in `gtls.c`) is commit 8cbe149 of nim-bearssl-tls (branch `fix/posix-under-c99`), which is pinned here. CiNim did not crash because its `config.nims` puts `-std=gnu99` after yyjson's flag.
 
-Not run for 0.3.0: AddressSanitizer and LeakSanitizer (`vm.mmap_rnd_bits` could not be read without root on the machine, and an ASan build is not started without that check); ThreadSanitizer; IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3).
+Run on 2026-12-08 for 0.3.0 (main a97e0f7), Ubuntu 24.04, gcc 13.3, Nim 2.4.0, `vm.mmap_rnd_bits` = 28 (read by the owner with `sudo sysctl`): all five test programs built with `-d:useMalloc --debugger:native` and `-fsanitize=address,undefined -fno-sanitize-recover=undefined`, run with `detect_leaks=1`: 60 tests, 0 failures (JUnit XML), no report of AddressSanitizer, LeakSanitizer or UndefinedBehaviorSanitizer, and no start crashed. LeakSanitizer was checked to be on with the same flags: a program that drops a 4 096-byte `malloc` gets its report.
+
+Not run for 0.3.0: ThreadSanitizer; the sanitizers against a real API server (the k3s runs above were without them); a sanitizer job in CI; IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3).
 
 Not run:
 
