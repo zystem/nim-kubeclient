@@ -1,6 +1,6 @@
 ## Calls on the API: paged list, get, create, replace, delete, and the log of a Pod.
 
-import std/[httpclient, strutils, uri]
+import std/[httpcore, strutils, uri]
 import yyjson
 import ./[types, config, paths, transport]
 

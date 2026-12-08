@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 - unreleased
+
+Changed:
+- TLS is BearSSL instead of OpenSSL, through the `bearssl_tls` package (github.com/zystem/nim-bearssl-tls, pinned to a commit; it brings the `bearssl` package of the zystem/nim-bearssl fork). It is compiled into the program; `-d:ssl` is no longer needed and no TLS library is loaded at run time. `std/httpclient` is gone: the transport speaks HTTP/1.1 itself (`Connection: close`, `Content-Length` or chunked answers).
+- TLS 1.3 and 1.2, with ECDHE and AES-GCM or ChaCha20-Poly1305. The next connection of a client resumes the last session (TLS 1.3 tickets), so a connection per request skips the public-key work.
+- A program that uses the `bearssl` package of status-im (nimgrpc before it moves to `bearssl_tls`) cannot use this version too: both are the package `bearssl`.
+- An IP address in `apiBase` is checked against the iPAddress entries of the server's certificate; a name against its dNSName entries. No SNI is sent for an IP address.
+- `newClient` reads the CA file for an `https` server and raises `KubeError` when it is missing, unreadable or holds no certificate (OpenSSL reported it at the first request). An `http` client makes no TLS context.
+- `caFile` "" reads `SSL_CERT_FILE` or the first system bundle that exists (`systemBundles`).
+- Requires Nim 2.2.12 or newer (the floor of `bearssl_tls`; CI already ran on 2.2.12).
+
+Added:
+- The connect has the timeout too (`timeoutMs`), not only the reads.
+- `tests/t_tls.nim`: TLS against the fake server with certificates made by `tests/make_certs.py` (EC and RSA keys, IP and name, IPv6, chunked, another CA, a certificate without the IP, an expired one, TLS 1.3 with resumption, a TLS 1.3-only and a TLS 1.2-only server, an answer cut short without a TLS close, a timeout, bad CA files).
+
 ## 0.2.1 - 2026-12-07
 
 Fixed:

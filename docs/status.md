@@ -18,11 +18,23 @@ Run on 2026-12-06 for 0.2.0 against a real API server (k3s v1.31.4 in Docker, ht
 
 Run on 2026-12-07 for 0.2.1, Nim 2.4.0 and, in the CI image `ghcr.io/zystem/nim:2.2.12-alpine`, Nim 2.2.12: `nimble test` 41 tests in 4 programs, 0 failures on each (read from the JUnit XML). The two new tests were checked to fail without the fix: with the `IndexDefect` guard taken out the cut-short test fails on its three checks, and with the destructor of the context taken out the test of `tlsContextsInUse` fails. The same fixes were run in the CiNim core and job controller (which carried them in a transport of their own until 0.2.1): a suite of 185 files, AddressSanitizer with LeakSanitizer and ThreadSanitizer on the files that use it, 6 000 requests over TLS to a local server with the memory flat (7 616 KiB at the 200th, 7 628 KiB at the 6 000th). A note on the tests: unittest2 0.3.0 reported a test as passed when an `IndexDefect` ended its body, so `t_http` catches `Defect` and checks that none came.
 
+Run on 2026-12-08 for 0.3.0 (BearSSL through `bearssl_tls` in place of OpenSSL), Linux. `bearssl_tls` was first a local checkout of commit cbb35c0 with the fix for `-std=c99` (see below), given with `--path`; the tests were run again with the pinned commit 8cbe149 that has the fix (see the last item):
+
+- All test programs, built as `nimble test` builds them, on Nim 2.4.0 (Ubuntu 24.04, glibc) and in the CI image `ghcr.io/zystem/nim:2.2.12-alpine` (musl): 60 tests in 5 programs, 0 failures on each (read from the JUnit XML with `tools/junit_check.py`). `t_tls` runs against `tests/fake_apiserver.py` with TLS (Python's `ssl`, OpenSSL 3.0) and certificates from `tests/make_certs.py`: TLS 1.3 with resumption, TLS 1.2, IPv6 in both places.
+- The test of an IP address that the certificate does not name was checked to fail with the comparison of iPAddress entries taken out of `bearssl_tls`'s `gtls.c`.
+- The test binaries hold no OpenSSL: `ldd` shows no `libssl`/`libcrypto`, and the strings of the binary have no name of an OpenSSL library to load.
+- Against a real API server, k3s v1.31.4 in Docker (Go's TLS), https with the cluster's CA and a ServiceAccount token (role `edit` in `default`): `examples/api_demo.nim` with `https://127.0.0.1:16443` (the IP path) and `https://localhost:16443` (the name path), every call as in the 0.2.0 run; `listAll` of 451 ConfigMaps in pages of 100; the CA of another authority refused ("certificate not signed by a trusted CA"). A probe on `bearssl_tls` with the same settings saw TLS 1.3 and the 2nd and 3rd connections resumed.
+- In a Pod of that cluster (a static binary built in the Alpine image, run in `busybox:1.37` with the mounted ServiceAccount): `inClusterConfig` gave `https://10.43.0.1:443`, and `listAll` of the namespace's 451 ConfigMaps was `ok`. This is the first run of `inClusterConfig` in a Pod.
+- 3 000 `getObject` calls over TLS to that server, each with a new client (so new trust anchors too): resident memory 2 800 KiB at the 200th, 2 812 KiB at the 1 000th, 2 816 KiB at the 3 000th; 10 s in all.
+- The README try-it: the output shown there.
+
+Found on the way: `yyjson` puts `-std=c99` on every C file of the program, and under it `gtls.c` of `bearssl_tls` (and of nimgrpc) had `strdup` without a declaration: the pointer was cut to 32 bits and `addTrustedCa` crashed. The fix (`_POSIX_C_SOURCE` in `gtls.c`) is commit 8cbe149 of nim-bearssl-tls (branch `fix/posix-under-c99`), which is pinned here. CiNim did not crash because its `config.nims` puts `-std=gnu99` after yyjson's flag.
+
+Not run for 0.3.0: AddressSanitizer and LeakSanitizer (`vm.mmap_rnd_bits` could not be read without root on the machine, and an ASan build is not started without that check); ThreadSanitizer; IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3).
+
 Not run:
 
 - `podLog` of a Pod with more than one container, `previous=true`, and a Pod that has not started, against a real server (the fake server covers the 400).
 - `replace` of a Secret (a ConfigMap was used).
-- Running in a Pod with the mounted ServiceAccount (`inClusterConfig`).
 - A token that the kubelet rotates (the run above only replaced the file).
-- TLS is not covered by a test of this repository: it was run by hand, through imagepin.
 - Large lists, and a 410 on a continue token from a real server (tested with a fake answer only).

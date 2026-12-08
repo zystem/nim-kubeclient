@@ -1,6 +1,6 @@
 ## Types shared by the modules.
 
-import std/httpclient
+import std/httpcore
 
 type
   HttpResult* = object

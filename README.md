@@ -10,8 +10,9 @@ A small Kubernetes API client in Nim for programs that run inside a cluster: it 
 ```
 your program ──> Client ──> Transport ──> API server
                    │            │
-              paths, paging   token read again for every request,
-              error messages  CA file, one reconnect
+              paths, paging   HTTP/1.1, TLS 1.3/1.2 by bearssl_tls,
+              error messages  token read again for every request,
+                              CA file, one reconnect
 ```
 
 `Transport` is a plain proc type, so a test puts a fake in its place (see `tests/t_client.nim`).
@@ -22,7 +23,7 @@ Needs `nim` 2.2 or newer, `nimble`, `python3`, and the packages from `kubeclient
 
 ```bash
 nimble install --depsOnly
-nim c -d:ssl --threads:on --mm:orc --path:src --out:build/list_pods examples/list_pods.nim
+nim c --threads:on --mm:orc --path:src --out:build/list_pods examples/list_pods.nim
 ```
 
 Start the fake API server (it picks a free port and writes it to a file) and run the example against it:
@@ -58,11 +59,12 @@ if not res.ok:
   echo "incomplete list: ", res.error               # do not act on what you saw
 ```
 
-Build with `-d:ssl --threads:on`. Add to your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#v0.2.1"` (a tag, never a branch; nimble warns "underspecified version" for it).
+Build with `--threads:on`; `-d:ssl` is not needed (TLS is BearSSL through `bearssl_tls`, compiled in; OpenSSL is not used). Add to your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#v0.3.0"` (a tag, never a branch; nimble warns "underspecified version" for it).
 
 ## Words
 
 - **ServiceAccount token**: the file the cluster mounts into a Pod; it is rotated, so the client reads it again for every request.
+- **CA file**: the certificate(s) of the authority that signed the API server's certificate (`ca.crt` of the ServiceAccount); the server is trusted only if it chains to one of them and names the host or IP address in the URL.
 - **continue token**: how the API server pages a list; if it expires (HTTP 410) the list is incomplete and must be started again.
 
 ## Documents

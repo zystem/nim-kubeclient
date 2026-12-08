@@ -1,6 +1,6 @@
 # Reference
 
-Import `kubeclient`. Build with `-d:ssl --threads:on`. Not run in a cluster; see [status.md](status.md).
+Import `kubeclient`. Build with `--threads:on`; `-d:ssl` is not needed (TLS is BearSSL, compiled in through the `bearssl_tls` package). Run in a k3s cluster; see [status.md](status.md) for what was run.
 
 ## Config
 
@@ -10,7 +10,7 @@ Import `kubeclient`. Build with `-d:ssl --threads:on`. Not run in a cluster; see
 | `devConfig(apiBase, tokenFile = "")` | For `kubectl proxy` or a fake server. Plain HTTP is allowed. An empty `tokenFile` sends no token. |
 | `ownNamespace(saDir)` | The namespace of this Pod, "" outside a cluster. |
 
-`ClusterConfig.timeoutMs` 0 means 30000 ms. `caFile` empty means the system roots.
+`ClusterConfig.timeoutMs` 0 means 30000 ms. `caFile` empty means the system's CA bundle: the file in `SSL_CERT_FILE`, else the first of `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/ssl/cert.pem` that exists (`systemBundles`). `caFile` is read once, by `newClient`; a CA that is renewed needs a new client.
 
 ## Resources
 
@@ -22,7 +22,7 @@ Ready: `Namespaces`, `Pods`, `Secrets`, `ConfigMaps`, `ServiceAccounts`, `Deploy
 
 | Proc | Result |
 |---|---|
-| `newClient(cfg)` / `newClient(apiBase, transport)` | A client. The second form is for tests. |
+| `newClient(cfg)` / `newClient(apiBase, transport)` | A client. The second form is for tests. For an `https` `apiBase` the first form reads the CA file and raises `KubeError` when it cannot be read or holds no certificate (other PEM objects in it are skipped). |
 | `listAll(r, onItem, namespace = "", labelSelector = "", fieldSelector = "", pageSize = 200)` | `ListResult{ok, objects, error}`. `namespace` "" lists all namespaces. The `JsonVal` in `onItem` is valid only during the call. |
 | `getObject(r, namespace, name)` | `GetResult{found, body, error}`. 404 is `found = false` with no error. |
 | `create(r, namespace, json)` | `WriteResult{outcome, code, detail, reason}`: `oCreated` (200, 201, 202), `oExists` (409), else `oFailed`. |
@@ -36,9 +36,23 @@ Every result has `reason`, the `reason` of the Status the server sent: `AlreadyE
 
 `getObject`, `create`, `remove`, `replace` and `podLog` raise `ValueError` for a bad name, namespace, container or number, and send nothing (until 0.2.0 they answered with an error result for a bad name).
 
-A transport that raises is reported as an error (`error` or `oFailed`), never as an exception. That holds for the `IndexDefect` of `std/httpclient` too (an answer cut short): it is turned into an `IOError`, and the request is sent once more.
+A transport that raises is reported as an error (`error` or `oFailed`), never as an exception, and the request is sent once more first. An answer cut short (a status line, header or body that ends early, or a TLS stream that stops without a TLS close) is such an error; its text has "cut short".
 
-`tlsContextsInUse()` is the number of TLS contexts that transports made and that are still alive; a client holds one, and it is destroyed when the client is dropped. It is for tests.
+`tlsContextsInUse()` is the number of TLS contexts that transports made and that are still alive; an `https` client holds one, and it is destroyed when the client is dropped (an `http` client has none). It is for tests.
+
+## TLS errors
+
+The `error` (or `detail`) of a call that failed in TLS. The words of the TLS errors are those of `bearssl_tls`.
+
+| Text has | Means | Do |
+|---|---|---|
+| `not signed by a trusted CA` | The server's chain does not lead to a certificate in the CA file. | Give the CA that signed the API server (`ca.crt` of the ServiceAccount). |
+| `server name does not match the certificate` | The certificate does not name the host or IP address of `apiBase`. An IP address must be an iPAddress entry of subjectAltName; a name, a dNSName entry. | Use a name or address that the certificate has (`openssl x509 -noout -ext subjectAltName`). |
+| `expired or not yet valid` | Outside the dates of a certificate of the chain, or the clock is wrong. | Renew it, or fix the clock. |
+| `unsupported protocol version` | The server speaks neither TLS 1.2 nor 1.3. | Allow one of them on the server. |
+| `peer sent fatal alert N` | The server refused the handshake; N is the TLS alert number (40: no cipher suite or group in common, 70: no version in common). | Read the server's log. The client offers ECDHE with AES-128/256-GCM or ChaCha20-Poly1305. |
+| `without a TLS close` / `cut short` | The connection ended before the answer was whole. | Sent once more already; check the server or a proxy in between. |
+| `timed out after N ms` | No byte for `timeoutMs` while connecting, in the handshake, or while reading. | Check the network; raise `timeoutMs` if the server is slow. |
 
 ## Defaults
 
@@ -46,6 +60,6 @@ A transport that raises is reported as an error (`error` or `oFailed`), never as
 |---|---|---|
 | page size | 200 | No limit on the number of pages. |
 | timeout | 30000 ms | Per request. |
-| TLS | verify peer | Always on for `https`; there is no switch to turn it off. One context for each client, destroyed with it. |
-| connection | one per request | No keep-alive: see [how-it-works](how-it-works.md). |
+| TLS | verify peer | Always on for `https`; there is no switch to turn it off. TLS 1.3 or 1.2 (the higher one the server has), ECDHE with AES-128/256-GCM or ChaCha20-Poly1305, by BearSSL through `bearssl_tls`. No ALPN is offered. The certificate must chain to the CA file and name the host (dNSName) or IP address (iPAddress). No SNI is sent for an IP address. One context for each `https` client, destroyed with it; it keeps the last session, which the next connection resumes for up to 10 minutes. |
+| connection | one per request | HTTP/1.1 with `Connection: close`; no keep-alive: see [how-it-works](how-it-works.md). The connect tries IPv4, then IPv6, for a name. |
 | retry | one more attempt | After an exception only, not after an HTTP error code. |
