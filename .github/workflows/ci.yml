@@ -12,7 +12,7 @@ permissions:
 jobs:
   test:
     # Nim 2.4.2 is the stable one; 2.2.12 is the floor (`nim >= 2.2.0`). The images are ghcr.io/zystem/nim (github.com/zystem/nim-alpine),
-    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_http needs python3 (tests/fake_apiserver.py).
+    # pinned by digest: the official nimlang/nim has no Alpine image after 2.2.6. t_http and t_tls need python3 (tests/fake_apiserver.py).
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -27,7 +27,8 @@ jobs:
     name: test (Nim ${{ matrix.nim }})
     container: ${{ matrix.image }}
     steps:
-      - run: apk add --no-cache gcc musl-dev openssl-dev git python3
+      # openssl is the command that tests/make_certs.py runs to make the certificates of t_tls; the library does not use OpenSSL
+      - run: apk add --no-cache gcc musl-dev git python3 openssl
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -35,7 +36,7 @@ jobs:
       - run: nimble install --depsOnly -y
       - run: nimble test
       # the exit code is the first verdict; the XML is the second (a result file that is missing or not closed fails)
-      - run: python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http
+      - run: python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls
       - run: python3 -I tools/test_junit_check.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

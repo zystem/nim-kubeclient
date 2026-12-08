@@ -133,13 +133,3 @@ suite "a server that cuts its answer short":
     check defect == ""
     check not g.found and "cut short" in g.error
     check not l.ok and "cut short" in l.error
-
-suite "the TLS context goes with the client":
-  test "a context is made for a client and destroyed when the client is dropped":
-    let before = tlsContextsInUse()
-    block:
-      var clients: seq[Client]
-      for i in 1 .. 20:
-        clients.add newClient(devConfig("http://127.0.0.1:1", ""))
-      check tlsContextsInUse() == before + 20
-    check tlsContextsInUse() == before

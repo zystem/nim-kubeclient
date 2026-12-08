@@ -1,4 +1,4 @@
-import std/[httpclient, strutils, tables]
+import std/[httpcore, strutils, tables]
 import unittest2
 import yyjson
 import kubeclient

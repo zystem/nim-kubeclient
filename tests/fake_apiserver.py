@@ -14,16 +14,35 @@ A request without "Bearer good*" gets 401.
 With "cutshort" as argv[3] every GET is answered with a status line that is cut short ("HTTP/1.1" and nothing after it), which
 std/httpclient reads with an index that does not exist.
 The last request line ("METHOD path?query") is kept in the file <argv[2]>.req.
+
+Words after argv[2], any number of them:
+  close        as above
+  cutshort     as above
+  shortbody    every GET is answered with Content-Length 100 and 10 bytes, then the connection is closed
+               (over TLS without a TLS close): the answer is cut short in the body
+  tls=CERT,KEY speak TLS with this certificate (chain) and key
+  tls13        with tls=: TLS 1.3 only
+  tls12        with tls=: TLS 1.2 only
+               With tls=, each request appends "<version> <reused>" to <argv[2]>.tls: the TLS version
+               of the connection and whether its session was resumed ("TLSv1.3 False").
+  chunked      every JSON answer is sent with Transfer-Encoding: chunked, in pieces of 7 bytes
+  bindv6       listen on ::1 instead of 127.0.0.1
 """
 import json
+import socket
+import ssl
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 PODS = ["p1", "p2", "p3", "p4", "p5"]
 tokens_file = sys.argv[2]
-closing = len(sys.argv) > 3 and sys.argv[3] == "close"
-cutshort = len(sys.argv) > 3 and sys.argv[3] == "cutshort"
+words = sys.argv[3:]
+closing = "close" in words
+cutshort = "cutshort" in words
+shortbody = "shortbody" in words
+chunked = "chunked" in words
+tls = next((w[4:].split(",") for w in words if w.startswith("tls=")), None)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -36,6 +55,14 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        if chunked:
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for i in range(0, len(body), 7):
+                piece = body[i:i + 7]
+                self.wfile.write(b"%x;ext=1\r\n%s\r\n" % (len(piece), piece))
+            self.wfile.write(b"0\r\nX-Trailer: t\r\n\r\n")
+            return
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -43,6 +70,9 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         with open(tokens_file + ".req", "w") as f:
             f.write(self.command + " " + self.path + "\n")
+        if tls:
+            with open(tokens_file + ".tls", "a") as f:
+                f.write("%s %s\n" % (self.connection.version(), self.connection.session_reused))
         auth = self.headers.get("Authorization", "")
         with open(tokens_file, "a") as f:
             f.write(auth + "\n")
@@ -135,7 +165,33 @@ if cutshort:
         self.close_connection = True
     Handler.do_GET = cut
 
-srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+if shortbody:
+    def short(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", "100")
+        self.end_headers()
+        self.wfile.write(b'{"items":[')
+        self.wfile.flush()
+        # SSLSocket.shutdown closes the socket without a TLS close_notify (unwrap would send one)
+        self.connection.shutdown(socket.SHUT_RDWR)
+        self.close_connection = True
+    Handler.do_GET = short
+
+
+class Server(ThreadingHTTPServer):
+    address_family = socket.AF_INET6 if "bindv6" in words else socket.AF_INET
+
+
+srv = Server(("::1" if "bindv6" in words else "127.0.0.1", 0), Handler)
+if tls:
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(tls[0], tls[1])
+    if "tls13" in words:
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    if "tls12" in words:
+        ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
 with open(sys.argv[1] + ".tmp", "w") as f:
     f.write(str(srv.server_address[1]))
 import os
