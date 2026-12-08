@@ -9,8 +9,8 @@ skipDirs      = @["tests", "examples"]
 # Dependencies
 
 requires "nim >= 2.2.12"
-# TLS 1.3 and 1.2 on BearSSL; pinned to a commit (no release yet; 8cbe149 has the fix for -std=c99, which yyjson sets). It brings zystem/nim-bearssl (the "bearssl" package, the fork with TLS 1.3).
-requires "https://github.com/zystem/nim-bearssl-tls#8cbe14967050aff0e12e480bc62a08c464a26a7d"
+# TLS 1.3 and 1.2 on BearSSL: bearssl_tls 0.1.1, pinned to its commit, the same one nimgrpc pins (one program cannot hold two commits of one package). It brings zystem/nim-bearssl 0.3.1.2 (the "bearssl" package, the fork with TLS 1.3).
+requires "https://github.com/zystem/nim-bearssl-tls#a49280b6666b84a1e53800fac637279a922cf25e"
 requires "yyjson == 1.0.0"
 requires "unittest2 == 0.3.0"
 
