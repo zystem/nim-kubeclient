@@ -3,9 +3,9 @@
 ## 0.3.0 - unreleased
 
 Changed:
-- TLS is BearSSL instead of OpenSSL, through the `bearssl_tls` package (github.com/zystem/nim-bearssl-tls 0.1.1, pinned to its commit a49280b, the one nimgrpc pins too; it brings the `bearssl` package of the zystem/nim-bearssl fork). It is compiled into the program; `-d:ssl` is no longer needed and no TLS library is loaded at run time. `std/httpclient` is gone: the transport speaks HTTP/1.1 itself (`Connection: close`, `Content-Length` or chunked answers).
+- TLS is BearSSL instead of OpenSSL, through the `bearssl_tls` package (github.com/zystem/nim-bearssl-tls 0.1.3, pinned to its commit 411348f, the one nimgrpc 0.10.0 pins too; it brings the `bearssl` package of the zystem/nim-bearssl fork). It is compiled into the program; `-d:ssl` is no longer needed and no TLS library is loaded at run time. `std/httpclient` is gone: the transport speaks HTTP/1.1 itself (`Connection: close`, `Content-Length` or chunked answers).
 - TLS 1.3 and 1.2, with ECDHE and AES-GCM or ChaCha20-Poly1305. The next connection of a client resumes the last session (TLS 1.3 tickets), so a connection per request skips the public-key work.
-- A program that uses the `bearssl` package of status-im (nimgrpc before it moves to `bearssl_tls`) cannot use this version too: both are the package `bearssl`.
+- A program that uses the `bearssl` package of status-im (nimgrpc before 0.10.0) cannot use this version too: both are the package `bearssl`.
 - An IP address in `apiBase` is checked against the iPAddress entries of the server's certificate; a name against its dNSName entries. No SNI is sent for an IP address.
 - `newClient` reads the CA file for an `https` server and raises `KubeError` when it is missing, unreadable or holds no certificate (OpenSSL reported it at the first request). An `http` client makes no TLS context.
 - `caFile` "" reads `SSL_CERT_FILE` or the first system bundle that exists (`systemBundles`).
