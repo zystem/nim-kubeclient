@@ -47,7 +47,7 @@ jobs:
 
   sanitizers:
     # AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer (`nimble asan`) on glibc: the CI
-    # images of `test` are Alpine (musl), where the sanitizers do not run. Not a required check yet.
+    # images of `test` are Alpine (musl), where the sanitizers do not run. A required check of the ruleset `main`: its name must stay as it is, or the ruleset is changed in the same change.
     name: sanitizers (ASan, UBSan, LSan)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
