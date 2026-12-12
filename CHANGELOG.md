@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Added (tests and CI only; the library is unchanged):
+- `nimble tsan` runs the tests under ThreadSanitizer, and the CI job `sanitizers (TSan)` runs it. `tests/t_threads.nim` has several threads, each with a client of its own, over TLS 1.3 and 1.2.
+
 ## 0.3.0 - 2026-12-10
 
 Changed:

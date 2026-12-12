@@ -43,7 +43,9 @@ Run on 2026-12-12 for the tag v0.3.0 (commit 4680565, pins `bearssl_tls` 411348f
 
 Run on 2026-12-12 on GitHub (the job `sanitizers (ASan, UBSan, LSan)` of `ci.yml`, `ubuntu-24.04`, Nim 2.4.0, run 48969103621): `vm.mmap_rnd_bits` set to 28 and read back as 28 by `tools/check_mmap_rnd.py`, then `nimble asan`: 60 tests, 0 failures (JUnit XML, `tools/junit_check.py`), no report of a sanitizer. Since 2026-12-12 the job is a required check of the ruleset `main`, with the two `test` jobs.
 
-Not run for 0.3.0: ThreadSanitizer; the sanitizers against a real API server (the k3s runs above were without them); IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3 in the probe of 2026-12-08; the run of 2026-12-12 did not read the version or whether a session was resumed).
+Run on 2026-12-12 on this machine (Nim 2.4.0, gcc 13.3, Linux 6.8) for the change that adds the test of threads: `nimble tsan` (ThreadSanitizer, `halt_on_error=1`), 62 tests in 6 programs, 0 failures (JUnit XML, `tools/junit_check.py`), no report of the sanitizer; `nimble test` and `nimble asan` give the same 62 tests, 0 failures, no report. The new `tests/t_threads.nim` has 4 threads, each with a client of its own, 15 rounds of `listAll` and `getObject` over TLS 1.3 and over TLS 1.2 to the fake server, and checks that no context is left. ThreadSanitizer was checked to see a race at all: a program with a deliberate race in the same build flags is reported. Not run: one client shared by several threads (a `ref` under `--mm:orc` is not safe to share, so it is not a supported use); ThreadSanitizer against a real API server; the GitHub job `sanitizers (TSan)` (it exists in `ci.yml` after this change and is not yet a required check of the ruleset `main`).
+
+Not run for 0.3.0: the sanitizers against a real API server (the k3s runs above were without them); IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3 in the probe of 2026-12-08; the run of 2026-12-12 did not read the version or whether a session was resumed).
 
 Not run:
 
