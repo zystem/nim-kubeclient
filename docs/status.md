@@ -32,7 +32,16 @@ Found on the way: `yyjson` puts `-std=c99` on every C file of the program, and u
 
 Run on 2026-12-08 for 0.3.0 (main a97e0f7), Ubuntu 24.04, gcc 13.3, Nim 2.4.0, `vm.mmap_rnd_bits` = 28 (read by the owner with `sudo sysctl`): all five test programs built with `-d:useMalloc --debugger:native` and `-fsanitize=address,undefined -fno-sanitize-recover=undefined`, run with `detect_leaks=1`: 60 tests, 0 failures (JUnit XML), no report of AddressSanitizer, LeakSanitizer or UndefinedBehaviorSanitizer, and no start crashed. LeakSanitizer was checked to be on with the same flags: a program that drops a 4 096-byte `malloc` gets its report.
 
-Not run for 0.3.0: ThreadSanitizer; the sanitizers against a real API server (the k3s runs above were without them); a sanitizer job in CI; IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3).
+Run on 2026-12-12 for the tag v0.3.0 (commit 4680565, pins `bearssl_tls` 411348f 0.1.3 and nim-bearssl ce8ff94 0.3.1.4), against a real API server: k3s v1.31.4 in Docker (Go's TLS), https with the cluster's CA, a ServiceAccount token (role `edit` in `default`), 452 ConfigMaps and a running Pod. The tag was exported with `git archive` and its dependencies installed into an empty `NIMBLE_DIR`; Nim 2.4.0, Ubuntu 24.04 (glibc), debug builds, no sanitizers:
+
+- `examples/api_demo.nim` with `https://127.0.0.1:16443` (the IP path) and `https://localhost:16443` (the name path): the same output and exit code 0 both times; every call as in the 0.2.0 run (`oCreated`, `oExists`, `oReplaced`, `oConflict`, `oAbsent`, the tail and `limitBytes` of a Pod's log, `NotFound` of a missing Pod, `oDeleted` with grace 0 and `Foreground`). The last line of the demo reads `NotFound`, not `Forbidden`, because the role `edit` may read.
+- In a Pod of that cluster (a static binary of `api_demo` built in `ghcr.io/zystem/nim:2.2.12-alpine`, run in `busybox:1.37` with the mounted ServiceAccount): `KUBERNETES_SERVICE_HOST` was `10.43.0.1`, `inClusterConfig` worked, and the same calls gave the same results.
+- `listAll` of the namespace's ConfigMaps with a page size of 100: `ok`, 452 objects seen.
+- The CA of another authority: `TLS: certificate not signed by a trusted CA`. A ServiceAccount without a role: `Forbidden` for `getObject` and for `create`, with the server's message.
+- 3 000 `getObject` calls, each with a new client: 0 failed, 16.9 s, resident memory 3 052 KiB at the 200th call, 3 068 KiB at the 1 000th, 3 072 KiB at the 3 000th.
+- The binaries hold no OpenSSL: `ldd` of the demo shows no `libssl`/`libcrypto`.
+
+Not run for 0.3.0: ThreadSanitizer; the sanitizers against a real API server (the k3s runs above were without them); a sanitizer job in CI; IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3 in the probe of 2026-12-08; the run of 2026-12-12 did not read the version or whether a session was resumed).
 
 Not run:
 
