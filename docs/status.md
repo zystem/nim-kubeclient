@@ -41,7 +41,7 @@ Run on 2026-12-12 for the tag v0.3.0 (commit 4680565, pins `bearssl_tls` 411348f
 - 3 000 `getObject` calls, each with a new client: 0 failed, 16.9 s, resident memory 3 052 KiB at the 200th call, 3 068 KiB at the 1 000th, 3 072 KiB at the 3 000th.
 - The binaries hold no OpenSSL: `ldd` of the demo shows no `libssl`/`libcrypto`.
 
-Run on 2026-12-12 on GitHub (the job `sanitizers (ASan, UBSan, LSan)` of `ci.yml`, `ubuntu-24.04`, Nim 2.4.0, run 48969103621): `vm.mmap_rnd_bits` set to 28 and read back as 28 by `tools/check_mmap_rnd.py`, then `nimble asan`: 60 tests, 0 failures (JUnit XML, `tools/junit_check.py`), no report of a sanitizer. The job is not a required check of the ruleset `main`.
+Run on 2026-12-12 on GitHub (the job `sanitizers (ASan, UBSan, LSan)` of `ci.yml`, `ubuntu-24.04`, Nim 2.4.0, run 48969103621): `vm.mmap_rnd_bits` set to 28 and read back as 28 by `tools/check_mmap_rnd.py`, then `nimble asan`: 60 tests, 0 failures (JUnit XML, `tools/junit_check.py`), no report of a sanitizer. Since 2026-12-12 the job is a required check of the ruleset `main`, with the two `test` jobs.
 
 Not run for 0.3.0: ThreadSanitizer; the sanitizers against a real API server (the k3s runs above were without them); IPv6 against a real server; TLS 1.2 against a real server (k3s chose 1.3 in the probe of 2026-12-08; the run of 2026-12-12 did not read the version or whether a session was resumed).
 
