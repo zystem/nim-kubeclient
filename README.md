@@ -75,3 +75,4 @@ Build with `--threads:on`; `-d:ssl` is not needed (TLS is BearSSL through `bears
 | look up a proc, a default or an error | [docs/reference.md](docs/reference.md) |
 | know what was run and what was not | [docs/status.md](docs/status.md) |
 | run the tests | `nimble test` (writes JUnit XML to `build/test-results/`) |
+| run the tests under the sanitizers | `nimble asan` (AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer; JUnit XML in `build/asan-results/`; `vm.mmap_rnd_bits` must be 28 or lower, check it with `python3 -I tools/check_mmap_rnd.py`) |

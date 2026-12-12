@@ -21,3 +21,16 @@ task test, "Runs the tests and writes JUnit XML to build/test-results":
   for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls"]:
     exec "nim c -r --threads:on --mm:orc --path:src --nimcache:build/nimcache/" & t &
       " --out:build/" & t & " tests/" & t & ".nim --xml:build/test-results/" & t & ".xml"
+
+task asan, "Runs the tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer; JUnit XML in build/asan-results":
+  # vm.mmap_rnd_bits must be 28 or lower, or an old libasan crashes at start: tools/check_mmap_rnd.py
+  # checks it (the CI job runs it before this task; run it yourself on any other machine).
+  # -d:useMalloc: Nim's own allocator would hide a leak from LeakSanitizer.
+  putEnv("ASAN_OPTIONS", "detect_leaks=1:strict_string_checks=1:halt_on_error=1")
+  putEnv("UBSAN_OPTIONS", "print_stacktrace=1:halt_on_error=1")
+  mkDir "build/asan-results"
+  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls"]:
+    exec "nim c -r --threads:on --mm:orc -d:useMalloc --debugger:native " &
+      "--passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined " &
+      "--passC:-fno-sanitize-recover=undefined --path:src --nimcache:build/nimcache/asan_" & t &
+      " --out:build/asan_" & t & " tests/" & t & ".nim --xml:build/asan-results/" & t & ".xml"
