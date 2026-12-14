@@ -27,6 +27,8 @@ Words after argv[2], any number of them:
                of the connection and whether its session was resumed ("TLSv1.3 False").
   chunked      every JSON answer is sent with Transfer-Encoding: chunked, in pieces of 7 bytes
   bindv6       listen on ::1 instead of 127.0.0.1
+  clientca=PATH  with tls=: clients must show a certificate that this CA signed (mutual TLS). A request that
+               has one is authorized by it, with or without a token; its CN is appended to <argv[2]>.cn.
 """
 import json
 import socket
@@ -43,6 +45,7 @@ cutshort = "cutshort" in words
 shortbody = "shortbody" in words
 chunked = "chunked" in words
 tls = next((w[4:].split(",") for w in words if w.startswith("tls=")), None)
+clientca = next((w[9:] for w in words if w.startswith("clientca=")), None)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -76,6 +79,16 @@ class Handler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization", "")
         with open(tokens_file, "a") as f:
             f.write(auth + "\n")
+        if clientca:
+            cn = ""
+            for rdn in self.connection.getpeercert().get("subject", ()):
+                for k, v in rdn:
+                    if k == "commonName":
+                        cn = v
+            with open(tokens_file + ".cn", "a") as f:
+                f.write(cn + "\n")
+            if cn:
+                return True
         if not auth.startswith("Bearer good"):
             self.reply(401, {"kind": "Status", "message": "Unauthorized"})
             return False
@@ -187,6 +200,9 @@ srv = Server(("::1" if "bindv6" in words else "127.0.0.1", 0), Handler)
 if tls:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(tls[0], tls[1])
+    if clientca:
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.load_verify_locations(clientca)
     if "tls13" in words:
         ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     if "tls12" in words:

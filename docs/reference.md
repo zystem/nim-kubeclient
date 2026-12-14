@@ -9,6 +9,36 @@ Import `kubeclient`. Build with `--threads:on`; `-d:ssl` is not needed (TLS is B
 | `inClusterConfig(saDir = "/var/run/secrets/kubernetes.io/serviceaccount")` | Reads `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` (default 443; an IPv6 host is put in brackets) and needs `token` and `ca.crt` in `saDir`. Raises `KubeError` when one is missing. |
 | `devConfig(apiBase, tokenFile = "")` | For `kubectl proxy` or a fake server. Plain HTTP is allowed. An empty `tokenFile` sends no token. |
 | `ownNamespace(saDir)` | The namespace of this Pod, "" outside a cluster. |
+| `kubeconfigConfig(path = "", context = "")` | The cluster of a kubeconfig file, for a program outside a cluster. See [Kubeconfig](#kubeconfig). |
+
+### The fields of `ClusterConfig`
+
+| Field | Meaning | Default |
+|---|---|---|
+| `apiBase` | `https://host:port`, no trailing slash. | required |
+| `tokenFile` | A token file, read again for every request. | "": no token (unless `token`) |
+| `token` | A token as text, sent when `tokenFile` is "". | "": none |
+| `caFile` / `caPem` | The CA certificate(s): a PEM file, or PEM text. Both set is a `KubeError`. | both "": the system's bundle |
+| `clientCertFile` / `clientCertPem` | The client certificate (the chain, leaf first) for mutual TLS: a file or text. Both set is a `KubeError`. | "": no client certificate |
+| `clientKeyFile` / `clientKeyPem` | Its private key: RSA or ECDSA, unencrypted, PKCS#1, SEC1 or PKCS#8. Ed25519 is refused. A certificate needs its key and the key its certificate. | "" |
+| `timeoutMs` | Per request. | 0: 30000 |
+
+All of it is read once, by `newClient`, and a change needs a new client. A client certificate is for an `https` server (an `http` `apiBase` with one is a `KubeError`). With a certificate and no token the server knows the client by its certificate; both may be given. `newClient` does not compare the key with the certificate: a pair that does not belong together fails in the handshake (OpenSSL's server answered with `peer sent fatal alert 47`).
+
+### Kubeconfig
+
+`kubeconfigConfig(path = "", context = "")` returns a `ClusterConfig` and raises `KubeError`. `path` "" is the file in `KUBECONFIG` (one file: a value with several, separated by `:`, is refused, because merging them is not done), else `~/.kube/config`. `context` "" is the `current-context` of the file; a name is matched exactly (`admin@home` is a name).
+
+| Read | Into |
+|---|---|
+| cluster `server` (a trailing `/` is cut) | `apiBase` |
+| cluster `certificate-authority-data` (base64 of PEM) / `certificate-authority` (a path) | `caPem` / `caFile` |
+| user `client-certificate-data` / `client-certificate`, `client-key-data` / `client-key` | `clientCertPem` / `clientCertFile`, `clientKeyPem` / `clientKeyFile` |
+| user `token` / `tokenFile` | `token` / `tokenFile` |
+
+A path that is not absolute is taken from the directory of the kubeconfig. A field given both as data and as a path is refused, as `kubectl` does. `extensions`, `namespace` and `disable-compression` are accepted and not used.
+
+Refused, each with a `KubeError` that names the key and the line: the user's `exec` (a credential plugin runs a program), `auth-provider`, `username` and `password`, impersonation (`as`, `as-groups`, `as-uid`, `as-user-extra`); the cluster's `insecure-skip-tls-verify: true` (`false` is fine), `proxy-url`, `tls-server-name`; any other key; YAML that `kubeclient/kubeyaml` does not read (flow style other than an empty `[]` or `{}`, anchors, aliases, tags, block scalars `|` and `>`, a value over several lines, a tab in the indent, a repeated key, more than one document).
 
 `ClusterConfig.timeoutMs` 0 means 30000 ms. `caFile` empty means the system's CA bundle: the file in `SSL_CERT_FILE`, else the first of `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/ssl/cert.pem` that exists (`systemBundles`). `caFile` is read once, by `newClient`; a CA that is renewed needs a new client.
 

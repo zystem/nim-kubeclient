@@ -9,8 +9,14 @@ const
 type
   ClusterConfig* = object
     apiBase*: string      ## "https://10.0.0.1:443", no trailing slash
-    tokenFile*: string    ## read again for every request; "" sends no token
-    caFile*: string       ## "" uses the system roots
+    tokenFile*: string    ## read again for every request; "" sends no token (unless `token` is set)
+    token*: string        ## a token as text, used when `tokenFile` is ""; "" sends none
+    caFile*: string       ## "" uses the system roots (unless `caPem` is set)
+    caPem*: string        ## the CA certificate(s) as PEM text, instead of `caFile`; both set is a KubeError
+    clientCertFile*: string  ## the client certificate (chain, leaf first) for mutual TLS; PEM file
+    clientKeyFile*: string   ## its private key: RSA or ECDSA, unencrypted PEM (Ed25519 is not supported)
+    clientCertPem*: string   ## the same as PEM text, instead of the file
+    clientKeyPem*: string
     timeoutMs*: int       ## 0 means 30000
 
 proc inClusterConfig*(saDir = ServiceAccountDir): ClusterConfig =

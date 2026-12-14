@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - not yet released
 
-Added (tests and CI only; the library is unchanged):
+Added:
+- `kubeconfigConfig(path = "", context = "")`: the server, the CA, the client certificate and key, the token of a kubeconfig, for a program outside a cluster (a Talos or kind kubeconfig has a client certificate and no token). It reads the YAML that `kubectl` writes with a reader of its own (`kubeclient/kubeyaml`, no new dependency) and refuses with a `KubeError`, naming the key: `exec` and `auth-provider`, name and password, impersonation, `insecure-skip-tls-verify: true`, `proxy-url`, `tls-server-name`, other keys, several files in `KUBECONFIG`, YAML beyond what `kubectl` writes. See reference.md.
+- Mutual TLS: `ClusterConfig` has `clientCertFile`/`clientCertPem` and `clientKeyFile`/`clientKeyPem`, and `caPem` (the CA as text) and `token` (a token as text). RSA and ECDSA keys, TLS 1.3 and 1.2. An Ed25519 key is a `KubeError` that says it is not supported (BearSSL has no Ed25519).
 - `nimble tsan` runs the tests under ThreadSanitizer, and the CI job `sanitizers (TSan)` runs it. `tests/t_threads.nim` has several threads, each with a client of its own, over TLS 1.3 and 1.2.
+- Tests: `tests/t_kubeconfig.nim` (the reader and `kubeconfigConfig`: what is read and what is refused), and in `tests/t_tls.nim` a fake server that requires a client certificate (EC, RSA, a certificate of another CA, none, an Ed25519 key, a pair that does not match) and a kubeconfig end to end, each in TLS 1.3 and 1.2.
+
+Changed:
+- `newClient` raises `KubeError` also for a client certificate without a key (or the reverse), for text and a file given for the same thing, and for a client certificate with an `http` server.
+
+Known: `bearssl_tls` 0.1.3 does not compare a client key with its certificate (its documentation says it does); a pair that does not belong together fails in the handshake, with the server's alert.
 
 ## 0.3.0 - 2026-12-10
 
