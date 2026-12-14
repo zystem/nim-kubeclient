@@ -1,7 +1,7 @@
 # Package
-version       = "0.3.0"
+version       = "0.4.0"
 author        = "Andrii Zagriadskyi"
-description   = "Small Kubernetes API client for programs that run in a cluster: in-cluster config, paged list, get, create, delete"
+description   = "Small Kubernetes API client: in-cluster config or a kubeconfig (token or client certificate), paged list, get, create, replace, delete"
 license       = "MIT"
 srcDir        = "src"
 skipDirs      = @["tests", "examples"]
@@ -18,7 +18,7 @@ requires "unittest2 == 0.3.0"
 
 task test, "Runs the tests and writes JUnit XML to build/test-results":
   mkDir "build/test-results"
-  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_threads"]:
+  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_kubeconfig", "t_threads"]:
     exec "nim c -r --threads:on --mm:orc --path:src --nimcache:build/nimcache/" & t &
       " --out:build/" & t & " tests/" & t & ".nim --xml:build/test-results/" & t & ".xml"
 
@@ -29,7 +29,7 @@ task asan, "Runs the tests under AddressSanitizer, UndefinedBehaviorSanitizer an
   putEnv("ASAN_OPTIONS", "detect_leaks=1:strict_string_checks=1:halt_on_error=1")
   putEnv("UBSAN_OPTIONS", "print_stacktrace=1:halt_on_error=1")
   mkDir "build/asan-results"
-  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_threads"]:
+  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_kubeconfig", "t_threads"]:
     exec "nim c -r --threads:on --mm:orc -d:useMalloc --debugger:native " &
       "--passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined " &
       "--passC:-fno-sanitize-recover=undefined --path:src --nimcache:build/nimcache/asan_" & t &
@@ -40,7 +40,7 @@ task tsan, "Runs the tests under ThreadSanitizer; JUnit XML in build/tsan-result
   # run here so that the one-thread paths are covered too. The same vm.mmap_rnd_bits limit as for asan.
   putEnv("TSAN_OPTIONS", "halt_on_error=1:second_deadlock_stack=1")
   mkDir "build/tsan-results"
-  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_threads"]:
+  for t in ["t_paths", "t_client", "t_config", "t_http", "t_tls", "t_kubeconfig", "t_threads"]:
     exec "nim c -r --threads:on --mm:orc -d:useMalloc --debugger:native " &
       "--passC:-fsanitize=thread --passL:-fsanitize=thread --path:src --nimcache:build/nimcache/tsan_" & t &
       " --out:build/tsan_" & t & " tests/" & t & ".nim --xml:build/tsan-results/" & t & ".xml"

@@ -45,13 +45,32 @@ proc caBundle(caFile: string): string =
   raise newException(KubeError, "no CA file is given and no system CA bundle was found (looked in " &
     systemBundles.join(", ") & "; set SSL_CERT_FILE)")
 
-proc newTlsContext(caFile: string): TlsContext =
-  ## Raises KubeError when the CA file cannot be read or holds no valid certificate.
-  let file = caBundle(caFile)
-  let pem = try: readFile(file)
-            except IOError as e: raise newException(KubeError, "cannot read the CA file " & file & ": " & e.msg)
-  let conf = try: tlsClientConfig(pem)    # TLS 1.2 and 1.3; certificates only, other PEM objects are skipped
-             except TlsError as e: raise newException(KubeError, "the CA file " & file & ": " & e.msg)
+proc readPem(file, what: string): string =
+  try: readFile(file)
+  except IOError as e: raise newException(KubeError, "cannot read the " & what & " " & file & ": " & e.msg)
+
+proc newTlsContext(cfg: ClusterConfig): TlsContext =
+  ## Raises KubeError when the CA or the client identity cannot be read or is not valid.
+  if cfg.caPem.len > 0 and cfg.caFile.len > 0:
+    raise newException(KubeError, "both caPem and caFile are set: give one")
+  if cfg.clientCertPem.len > 0 and cfg.clientCertFile.len > 0:
+    raise newException(KubeError, "both clientCertPem and clientCertFile are set: give one")
+  if cfg.clientKeyPem.len > 0 and cfg.clientKeyFile.len > 0:
+    raise newException(KubeError, "both clientKeyPem and clientKeyFile are set: give one")
+  let wantsCert = cfg.clientCertPem.len > 0 or cfg.clientCertFile.len > 0
+  let wantsKey = cfg.clientKeyPem.len > 0 or cfg.clientKeyFile.len > 0
+  if wantsCert != wantsKey:
+    raise newException(KubeError, "a client certificate needs its private key, and a key its certificate")
+  let file = if cfg.caPem.len > 0: "" else: caBundle(cfg.caFile)
+  let pem = if cfg.caPem.len > 0: cfg.caPem else: readPem(file, "CA file")
+  let certPem = if cfg.clientCertFile.len > 0: readPem(cfg.clientCertFile, "client certificate file") else: cfg.clientCertPem
+  let keyPem = if cfg.clientKeyFile.len > 0: readPem(cfg.clientKeyFile, "client key file") else: cfg.clientKeyPem
+  let conf = try: tlsClientConfig(pem, certPem, keyPem)    # TLS 1.2 and 1.3; certificates only, other PEM objects are skipped
+             except TlsError as e:
+               if e.msg.contains("identity"):
+                 raise newException(KubeError, "the client certificate and key were refused (" & e.msg &
+                   "): they must match, and the key must be RSA or ECDSA, unencrypted; Ed25519 is not supported")
+               raise newException(KubeError, (if file.len > 0: "the CA file " & file else: "the CA given as text") & ": " & e.msg)
   conf.freeze()
   discard contextsInUse.fetchAdd(1)
   TlsContext(conf: conf)
@@ -329,13 +348,17 @@ proc newTransport*(cfg: ClusterConfig): Transport =
   ## the same server can resume it (for ten minutes) and skip the public-key work of a handshake:
   ## with TLS 1.3 (tickets), and with TLS 1.2 when the server keeps sessions by id.
   ##
-  ## For an `https` server the trust anchors are read once, here, from `caFile` (or the system's
-  ## bundle), and go when the transport (the client that holds it) is dropped. Raises KubeError
+  ## For an `https` server the trust anchors are read once, here, from `caPem`, `caFile` (or the system's
+  ## bundle), and the client certificate and key, if any (mutual TLS), from the `clientCert*` and
+  ## `clientKey*` fields; they go when the transport (the client that holds it) is dropped. Raises KubeError
   ## when they cannot be read. An `http` server needs none.
   let timeout = if cfg.timeoutMs > 0: cfg.timeoutMs else: 30000
   var tls: TlsContext
+  if not cfg.apiBase.toLowerAscii.startsWith("https:") and
+      (cfg.clientCertPem.len + cfg.clientCertFile.len + cfg.clientKeyPem.len + cfg.clientKeyFile.len > 0):
+    raise newException(KubeError, "a client certificate is for an https server; apiBase is " & cfg.apiBase)
   if cfg.apiBase.toLowerAscii.startsWith("https:"):
-    tls = newTlsContext(cfg.caFile)
+    tls = newTlsContext(cfg)
   result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
     {.cast(gcsafe).}:
       # JSON for the objects; the log of a Pod is text/plain. k3s 1.31 answers
@@ -346,6 +369,8 @@ proc newTransport*(cfg: ClusterConfig): Transport =
         h.add ("Content-Type", "application/json")
       if cfg.tokenFile.len > 0:
         h.add ("Authorization", "Bearer " & readFile(cfg.tokenFile).strip())
+      elif cfg.token.len > 0:
+        h.add ("Authorization", "Bearer " & cfg.token)
       for attempt in 1 .. 2:
         try:
           return doRequest(tls.conf, meth, url, body, h, timeout)

@@ -1,6 +1,6 @@
 ## The real transport over TLS (BearSSL) against tests/fake_apiserver.py, with certificates that
 ## tests/make_certs.py makes (it needs the `openssl` command).
-import std/[net, os, osproc, sequtils, strutils]
+import std/[base64, net, os, osproc, sequtils, strutils]
 import unittest2
 import yyjson
 import kubeclient
@@ -201,6 +201,154 @@ suite "TLS: what must fail":
     writeFile(work / "bad.pem", "-----BEGIN CERTIFICATE-----\nnot base64 !!\n-----END CERTIFICATE-----\n")
     expect KubeError:
       discard newClient(cfg("https://127.0.0.1:1", work / "bad.pem"))
+
+proc withCert(url, cert, key: string): ClusterConfig =
+  ## No token: the identity of the client is its certificate.
+  result = devConfig(url, "")
+  result.caFile = certs / "ca.pem"
+  result.clientCertFile = certs / cert & ".pem"
+  result.clientKeyFile = certs / key & ".key"
+
+proc mtls(words: varargs[string]): Fake =
+  start(@[tlsWith("server"), "clientca=" & certs / "ca.pem"] & @words)
+
+for version in ["tls13", "tls12"]:
+  suite "a client certificate (mutual TLS), " & version:
+    test "EC key from files: the server sees its CN, no token is sent":
+      let f = mtls(version)
+      defer: f.stop()
+      let (r, seen) = newClient(withCert("https://127.0.0.1:" & f.port, "client", "client")).names()
+      check r.ok and r.error == ""
+      check seen == all
+      check readFile(f.dir / "seen.cn").splitLines()[0] == "kubeclient-admin"
+      check readFile(f.dir / "seen").splitLines()[0] == ""     # no Authorization header
+      check readFile(f.dir / "seen.tls").splitLines()[0].startsWith(if version == "tls13": "TLSv1.3" else: "TLSv1.2")
+
+    test "the same as PEM text":
+      let f = mtls(version)
+      defer: f.stop()
+      var c = devConfig("https://127.0.0.1:" & f.port, "")
+      c.caPem = readFile(certs / "ca.pem")
+      c.clientCertPem = readFile(certs / "client.pem")
+      c.clientKeyPem = readFile(certs / "client.key")
+      check newClient(c).getObject(Pods, "ns", "p1").found
+
+    test "an RSA key":
+      let f = mtls(version)
+      defer: f.stop()
+      check newClient(withCert("https://127.0.0.1:" & f.port, "client-rsa", "client-rsa")).getObject(Pods, "ns", "p1").found
+
+    test "a server that asks for a certificate refuses a client without one":
+      let f = mtls(version)
+      defer: f.stop()
+      let (r, seen) = newClient(cfg("https://127.0.0.1:" & f.port, certs / "ca.pem")).names()
+      check not r.ok
+      check r.error.len > 0
+      check seen.len == 0
+
+    test "a certificate that another CA signed is refused":
+      let f = mtls(version)
+      defer: f.stop()
+      let (r, _) = newClient(withCert("https://127.0.0.1:" & f.port, "client-other", "client-other")).names()
+      check not r.ok
+      check r.error.len > 0
+
+suite "a client certificate: what is refused at newClient":
+  test "an Ed25519 key is a KubeError that says so":
+    try:
+      discard newClient(withCert("https://127.0.0.1:1", "client-ed25519", "client-ed25519"))
+      fail()
+    except KubeError as e:
+      check "Ed25519" in e.msg
+      check "not supported" in e.msg
+
+  test "a certificate with the key of another one: bearssl_tls 0.1.3 does not compare them, so the handshake fails":
+    for key in ["client-rsa", "client-other"]:
+      let f = mtls()
+      defer: f.stop()
+      let (r, _) = newClient(withCert("https://127.0.0.1:" & f.port, "client", key)).names()
+      check not r.ok
+      checkpoint key & ": " & r.error
+      check r.error.len > 0
+
+  test "a certificate without a key, and a key without a certificate":
+    var c = withCert("https://127.0.0.1:1", "client", "client")
+    c.clientKeyFile = ""
+    expect KubeError: discard newClient(c)
+    c = withCert("https://127.0.0.1:1", "client", "client")
+    c.clientCertFile = ""
+    expect KubeError: discard newClient(c)
+
+  test "a file of the certificate that is missing":
+    var c = withCert("https://127.0.0.1:1", "client", "client")
+    c.clientCertFile = work / "nothing.pem"
+    expect KubeError: discard newClient(c)
+
+  test "text and file for the same thing":
+    var c = withCert("https://127.0.0.1:1", "client", "client")
+    c.clientCertPem = readFile(certs / "client.pem")
+    expect KubeError: discard newClient(c)
+    c = withCert("https://127.0.0.1:1", "client", "client")
+    c.caPem = readFile(certs / "ca.pem")
+    expect KubeError: discard newClient(c)
+
+  test "a client certificate for an http server":
+    var c = withCert("http://127.0.0.1:1", "client", "client")
+    expect KubeError: discard newClient(c)
+
+  test "a client that is refused has no context left":
+    let before = tlsContextsInUse()
+    expect KubeError:
+      discard newClient(withCert("https://127.0.0.1:1", "client-ed25519", "client-ed25519"))
+    check tlsContextsInUse() == before
+
+suite "a kubeconfig, end to end":
+  proc kubeconfigFor(port: string; user: string): string =
+    ## What `kubectl config view --raw` writes, with the data inline (base64) as a Talos one has it.
+    "apiVersion: v1\nclusters:\n- cluster:\n    certificate-authority-data: " & encode(readFile(certs / "ca.pem")) &
+    "\n    server: https://127.0.0.1:" & port & "\n  name: home\ncontexts:\n- context:\n    cluster: home\n    user: admin\n  name: admin@home\n" &
+    "current-context: admin@home\nkind: Config\npreferences: {}\nusers:\n- name: admin\n  user:\n" & user
+
+  for version in ["tls13", "tls12"]:
+    test "client-certificate-data and client-key-data, " & version:
+      let f = mtls(version)
+      defer: f.stop()
+      writeFile(work / "kubeconfig", kubeconfigFor(f.port,
+        "    client-certificate-data: " & encode(readFile(certs / "client.pem")) &
+        "\n    client-key-data: " & encode(readFile(certs / "client.key")) & "\n"))
+      let (r, seen) = newClient(kubeconfigConfig(work / "kubeconfig")).names()
+      check r.ok and r.error == ""
+      check seen == all
+      check readFile(f.dir / "seen.cn").splitLines()[0] == "kubeclient-admin"
+
+  test "files named in the kubeconfig, relative to its directory":
+    let f = mtls()
+    defer: f.stop()
+    createDir work / "kc"
+    copyFile(certs / "ca.pem", work / "kc" / "ca.pem")
+    copyFile(certs / "client.pem", work / "kc" / "c.pem")
+    copyFile(certs / "client.key", work / "kc" / "k.pem")
+    writeFile(work / "kc" / "config", kubeconfigFor(f.port, "    client-certificate: c.pem\n    client-key: k.pem\n")
+      .replace("certificate-authority-data: " & encode(readFile(certs / "ca.pem")), "certificate-authority: ca.pem"))
+    check newClient(kubeconfigConfig(work / "kc" / "config", "admin@home")).getObject(Pods, "ns", "p1").found
+
+  test "a token in the kubeconfig":
+    let f = start(tlsWith("server"))
+    defer: f.stop()
+    writeFile(work / "kubeconfig", kubeconfigFor(f.port, "    token: good-2\n"))
+    check newClient(kubeconfigConfig(work / "kubeconfig")).getObject(Pods, "ns", "p1").found
+    check readFile(f.dir / "seen").splitLines()[0] == "Bearer good-2"
+
+  test "a kubeconfig whose CA is not the server's: refused by the TLS check, never skipped":
+    let f = mtls()
+    defer: f.stop()
+    writeFile(work / "kubeconfig", kubeconfigFor(f.port,
+      "    client-certificate-data: " & encode(readFile(certs / "client.pem")) &
+      "\n    client-key-data: " & encode(readFile(certs / "client.key")) & "\n")
+      .replace(encode(readFile(certs / "ca.pem")), encode(readFile(certs / "other-ca.pem"))))
+    let (r, _) = newClient(kubeconfigConfig(work / "kubeconfig")).names()
+    check not r.ok
+    check "not signed by a trusted CA" in r.error
 
 suite "the TLS context goes with the client":
   test "a context is made for an https client and destroyed when the client is dropped":
