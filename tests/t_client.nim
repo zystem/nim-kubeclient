@@ -214,3 +214,67 @@ suite "log of a Pod":
     expect ValueError: discard c.podLog("a", "p", tailLines = -2)
     expect ValueError: discard c.podLog("a", "p", limitBytes = -1)
     expect ValueError: discard c.podLog("a", "../p")
+
+type TypedSeen = ref object
+  calls: seq[string]
+  types: seq[string]
+  bodies: seq[string]
+
+proc typedFake(seen: TypedSeen; code: int; body = "{}"): TypedTransport =
+  result = proc(meth: HttpMethod; url, reqBody, contentType: string): HttpResult {.gcsafe.} =
+    {.cast(gcsafe).}:
+      seen.calls.add $meth & " " & url["http://k".len .. ^1]
+      seen.types.add contentType
+      seen.bodies.add reqBody
+      HttpResult(code: code, body: body)
+
+suite "patch":
+  test "a merge patch: the type, the path and the body as they are; the outcomes":
+    let seen = TypedSeen()
+    var c = newClient("http://k", typedFake(seen, 200))
+    check c.patch(ConfigMaps, "a", "cm", """{"data":{"x":null}}""").outcome == oPatched
+    check seen.calls == @["PATCH /api/v1/namespaces/a/configmaps/cm"]
+    check seen.types == @["application/merge-patch+json"]
+    check seen.bodies == @["""{"data":{"x":null}}"""]
+    c = newClient("http://k", typedFake(seen, 409, """{"kind":"Status","reason":"Conflict","message":"changed"}"""))
+    let conflict = c.patch(ConfigMaps, "a", "cm", "{}")
+    check conflict.outcome == oConflict and conflict.detail == "changed" and conflict.reason == "Conflict"
+    check newClient("http://k", typedFake(seen, 404)).patch(ConfigMaps, "a", "cm", "{}").outcome == oAbsent
+    let unsupported = newClient("http://k", typedFake(seen, 415, """{"message":"unsupported media type"}""")).patch(
+      ConfigMaps, "a", "cm", "{}")
+    check unsupported.outcome == oFailed and unsupported.detail == "unsupported media type"
+    expect ValueError: discard c.patch(ConfigMaps, "a", "A/b", "{}")
+    expect ValueError: discard c.patch(ConfigMaps, "", "cm", "{}")
+
+  test "a failure of the transport is an oFailed result":
+    let c = newClient("http://k", proc(meth: HttpMethod; url, body, contentType: string): HttpResult {.gcsafe.} =
+      raise newException(IOError, "connection reset"))
+    let r = c.patch(ConfigMaps, "a", "cm", "{}")
+    check r.outcome == oFailed and r.detail == "connection reset"
+    check c.apply(ConfigMaps, "a", "cm", "{}", "prog").outcome == oFailed
+
+suite "apply":
+  test "the apply type, the field manager and force in the query":
+    let seen = TypedSeen()
+    let c = newClient("http://k", typedFake(seen, 201))
+    let r = c.apply(Deployments, "a", "d", """{"kind":"Deployment"}""", "my/prog")
+    check r.outcome == oApplied and r.code == 201
+    check c.apply(Deployments, "a", "d", "{}", "prog", force = true).outcome == oApplied
+    check seen.calls == @["PATCH /apis/apps/v1/namespaces/a/deployments/d?fieldManager=my%2Fprog",
+                          "PATCH /apis/apps/v1/namespaces/a/deployments/d?fieldManager=prog&force=true"]
+    check seen.types == @["application/apply-patch+yaml", "application/apply-patch+yaml"]
+
+  test "a conflict names the fields; 404 is absent; a bad field manager sends nothing":
+    let seen = TypedSeen()
+    let conflict = newClient("http://k", typedFake(seen, 409,
+      """{"kind":"Status","reason":"Conflict","message":"Apply failed with 1 conflict: .data.a"}""")).apply(
+      ConfigMaps, "a", "cm", "{}", "prog")
+    check conflict.outcome == oConflict and ".data.a" in conflict.detail
+    check newClient("http://k", typedFake(seen, 404)).apply(ConfigMaps, "a", "cm", "{}", "prog").outcome == oAbsent
+    let before = seen.calls.len
+    let c = newClient("http://k", typedFake(seen, 200))
+    expect ValueError: discard c.apply(ConfigMaps, "a", "cm", "{}", "")
+    expect ValueError: discard c.apply(ConfigMaps, "a", "cm", "{}", repeat('x', 129))
+    expect ValueError: discard c.apply(ConfigMaps, "a", "cm", "{}", "a\nb")
+    expect ValueError: discard c.apply(ConfigMaps, "a", "A/b", "{}", "prog")
+    check seen.calls.len == before

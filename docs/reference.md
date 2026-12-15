@@ -52,11 +52,13 @@ Ready: `Namespaces`, `Pods`, `Secrets`, `ConfigMaps`, `ServiceAccounts`, `Deploy
 
 | Proc | Result |
 |---|---|
-| `newClient(cfg)` / `newClient(apiBase, transport)` | A client. The second form is for tests. For an `https` `apiBase` the first form reads the CA file and raises `KubeError` when it cannot be read or holds no certificate (other PEM objects in it are skipped). |
+| `newClient(cfg)` / `newClient(apiBase, transport)` | A client. The second form is for tests; `transport` is a `Transport` or, to see the Content-Type of `patch` and `apply`, a `TypedTransport` (the same with a `contentType` argument). For an `https` `apiBase` the first form reads the CA file and raises `KubeError` when it cannot be read or holds no certificate (other PEM objects in it are skipped). |
 | `listAll(r, onItem, namespace = "", labelSelector = "", fieldSelector = "", pageSize = 200)` | `ListResult{ok, objects, error}`. `namespace` "" lists all namespaces. The `JsonVal` in `onItem` is valid only during the call. |
 | `getObject(r, namespace, name)` | `GetResult{found, body, error}`. 404 is `found = false` with no error. |
 | `create(r, namespace, json)` | `WriteResult{outcome, code, detail, reason}`: `oCreated` (200, 201, 202), `oExists` (409), else `oFailed`. |
 | `replace(r, namespace, name, json)` | PUT of the whole object. `oReplaced` (200, 201), `oConflict` (409: the `resourceVersion` in `json` is old; reread and try again, nothing is retried here), `oAbsent` (404), else `oFailed`. |
+| `patch(r, namespace, name, json)` | A JSON merge patch (`application/merge-patch+json`, RFC 7386): `json` holds only what changes; `null` removes a key, a list is replaced whole. `oPatched` (200, 201), `oConflict` (409: `json` holds a `resourceVersion` and it is old), `oAbsent` (404), else `oFailed` (422 `Invalid`; 415 for a resource that takes no merge patch). Sent once more after a failure of the connection: the same patch twice sets the same values. A list of containers in a Pod spec is replaced, not merged: use `apply` for that. |
+| `apply(r, namespace, name, json, fieldManager, force = false)` | Server-side apply (`application/apply-patch+yaml`; JSON is YAML). `json` is the whole object you want to own, with `apiVersion`, `kind` and `metadata.name` (and `namespace`); no `resourceVersion`, no `managedFields`. `fieldManager` is required, 1 to 128 characters, the same one in every call of the program (it names the owner of the fields). `oApplied` (`code` 201 made, 200 changed), `oConflict` (409: another manager owns a field you set differently; `detail` lists the fields; `force = true` takes them over: dangerous, the other manager's value is lost), `oAbsent` (404), else `oFailed` (403 `Forbidden` when the token may not patch there). |
 | `remove(r, namespace, name, gracePeriodSeconds = -1, propagationPolicy = "")` | `oDeleted` (200, 202), `oAbsent` (404), else `oFailed`. `gracePeriodSeconds` -1 leaves the default of the object, 0 is at once. `propagationPolicy` is "", `Background`, `Foreground` or `Orphan`. With `Foreground` the object stays, with a finalizer, until the garbage collector has removed it, so a second `remove` right after answers `oDeleted` again. |
 | `podLog(namespace, name, container = "", tailLines = 40, limitBytes = 0, previous = false, timestamps = false)` | `GetResult` with the log as text in `body`. `tailLines` -1 asks for the whole log, 0 for no line. A Pod with more than one container needs `container` (the server answers 400 and `reason` is `BadRequest`). 404 is `found = false`. |
 | `statusInfo(body, code)` | `StatusInfo{code, reason, message}` of a Status object; `reason` is "" when the answer is not one. |
@@ -64,7 +66,7 @@ Ready: `Namespaces`, `Pods`, `Secrets`, `ConfigMaps`, `ServiceAccounts`, `Deploy
 
 Every result has `reason`, the `reason` of the Status the server sent: `AlreadyExists`, `NotFound`, `Forbidden`, `Unauthorized`, `Conflict`, `Invalid`, `BadRequest`, `Timeout`, ... Decide on it, not on the text of the message.
 
-`getObject`, `create`, `remove`, `replace` and `podLog` raise `ValueError` for a bad name, namespace, container or number, and send nothing (until 0.2.0 they answered with an error result for a bad name).
+`getObject`, `create`, `remove`, `replace`, `patch`, `apply` and `podLog` raise `ValueError` for a bad name, namespace, container or number, and send nothing (until 0.2.0 they answered with an error result for a bad name).
 
 A transport that raises is reported as an error (`error` or `oFailed`), never as an exception, and the request is sent once more first. An answer cut short (a status line, header or body that ends early, or a TLS stream that stops without a TLS close) is such an error; its text has "cut short".
 

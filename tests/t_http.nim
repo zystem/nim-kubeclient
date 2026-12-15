@@ -71,6 +71,33 @@ suite "http":
     check conflict.outcome == oConflict and conflict.reason == "Conflict"
     check c.replace(ConfigMaps, "ns", "gone-1", "{}").outcome == oAbsent
 
+  test "patch: the merge patch type, patched, conflict, absent, invalid":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    check c.patch(ConfigMaps, "ns", "cm", """{"data":{"a":"1"}}""").outcome == oPatched
+    check readFile(seenFile & ".req").strip() == "PATCH /api/v1/namespaces/ns/configmaps/cm"
+    check readFile(seenFile & ".ct").strip() == "application/merge-patch+json"
+    check readFile(seenFile & ".body") == """{"data":{"a":"1"}}"""
+    let conflict = c.patch(ConfigMaps, "ns", "cm", """{"metadata":{"resourceVersion":"old"}}""")
+    check conflict.outcome == oConflict and conflict.reason == "Conflict"
+    check c.patch(ConfigMaps, "ns", "gone-1", "{}").outcome == oAbsent
+    let bad = c.patch(ConfigMaps, "ns", "bad-1", "{}")
+    check bad.outcome == oFailed and bad.code == 422 and bad.reason == "Invalid"
+
+  test "apply: the apply patch type, the field manager, created, changed, conflict, force":
+    let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
+    let obj = """{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"cm","namespace":"ns"},"data":{"a":"1"}}"""
+    let changed = c.apply(ConfigMaps, "ns", "cm", obj, "my prog")
+    check changed.outcome == oApplied and changed.code == 200
+    check readFile(seenFile & ".req").strip() == "PATCH /api/v1/namespaces/ns/configmaps/cm?fieldManager=my+prog"
+    check readFile(seenFile & ".ct").strip() == "application/apply-patch+yaml"
+    check readFile(seenFile & ".body") == obj
+    let made = c.apply(ConfigMaps, "ns", "new-1", obj, "prog")
+    check made.outcome == oApplied and made.code == 201
+    let conflict = c.apply(ConfigMaps, "ns", "owned-1", obj, "prog")
+    check conflict.outcome == oConflict and conflict.reason == "Conflict" and ".data.a" in conflict.detail
+    check c.apply(ConfigMaps, "ns", "owned-1", obj, "prog", force = true).outcome == oApplied
+    check readFile(seenFile & ".req").strip() == "PATCH /api/v1/namespaces/ns/configmaps/owned-1?fieldManager=prog&force=true"
+
   test "delete options reach the server":
     let c = newClient(devConfig("http://127.0.0.1:" & readFile(portFile).strip(), tokenFile))
     check c.remove(Pods, "ns", "p1", gracePeriodSeconds = 0, propagationPolicy = "Background").outcome == oDeleted

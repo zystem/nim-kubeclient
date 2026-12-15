@@ -10,6 +10,10 @@ PUT answers 200; 409 (Conflict) when the body holds "resourceVersion":"old"; 404
 GET .../pods/<name>/log answers text/plain (10 lines, honours tailLines and limitBytes);
 the pod "multi" wants ?container=, and a request that does not accept text/plain gets 406
 (a stricter server than k3s, which answers 200; this keeps the Accept header of the client honest).
+PATCH: Content-Type application/merge-patch+json answers 200; 404 for "gone*"; 409 (Conflict) when the body holds
+"resourceVersion":"old"; 422 (Invalid) for "bad*". application/apply-patch+yaml needs ?fieldManager= (else 400),
+answers 201 for "new*", 409 (Conflict, a field owned by another manager) for "owned*" unless force=true, else 200.
+Any other Content-Type gets 415. The Content-Type is kept in <argv[2]>.ct, the body in <argv[2]>.body.
 A request without "Bearer good*" gets 401.
 With "cutshort" as argv[3] every GET is answered with a status line that is cut short ("HTTP/1.1" and nothing after it), which
 std/httpclient reads with an index that does not exist.
@@ -162,6 +166,43 @@ class Handler(BaseHTTPRequestHandler):
                              "message": "the object has been modified; please apply your changes to the latest version"})
         else:
             self.reply(200, {})
+
+    def do_PATCH(self):
+        if not self.authorized():
+            return
+        n = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(n).decode()
+        ctype = self.headers.get("Content-Type", "")
+        with open(tokens_file + ".ct", "w") as f:
+            f.write(ctype + "\n")
+        with open(tokens_file + ".body", "w") as f:
+            f.write(body)
+        u = urlsplit(self.path)
+        q = parse_qs(u.query)
+        name = u.path.rsplit("/", 1)[1]
+        if ctype == "application/merge-patch+json":
+            if name.startswith("gone"):
+                self.reply(404, {"kind": "Status", "reason": "NotFound", "message": "not found"})
+            elif '"resourceVersion":"old"' in body:
+                self.reply(409, {"kind": "Status", "reason": "Conflict",
+                                 "message": "the object has been modified; please apply your changes to the latest version"})
+            elif name.startswith("bad"):
+                self.reply(422, {"kind": "Status", "reason": "Invalid", "message": "the patch is invalid"})
+            else:
+                self.reply(200, {})
+        elif ctype == "application/apply-patch+yaml":
+            if "fieldManager" not in q:
+                self.reply(400, {"kind": "Status", "reason": "BadRequest",
+                                 "message": "PatchOptions.meta.k8s.io \"\" is invalid: fieldManager: Required value: is required for apply patch"})
+            elif name.startswith("owned") and q.get("force") != ["true"]:
+                self.reply(409, {"kind": "Status", "reason": "Conflict",
+                                 "message": "Apply failed with 1 conflict: conflict with \"kubectl\": .data.a"})
+            elif name.startswith("new"):
+                self.reply(201, {})
+            else:
+                self.reply(200, {})
+        else:
+            self.reply(415, {"kind": "Status", "reason": "UnsupportedMediaType", "message": "unsupported media type " + ctype})
 
     def do_DELETE(self):
         if not self.authorized():
