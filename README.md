@@ -3,7 +3,7 @@
 A small Kubernetes API client in Nim for programs that run inside a cluster: it reads the Pod's ServiceAccount, lists objects page by page, and gets, creates and deletes them.
 
 **Use it** when a small Nim program needs a few calls to the API server and you want one tested place for the token, the CA, the paging and the error messages.
-**Do not use it** when you need watch, informers, typed resources or a controller framework: it has none of them. It reads a kubeconfig only in the way `kubeconfigConfig` says (token or client certificate; no `exec` plugins, no `auth-provider`, no merging of several files).
+**Do not use it** when you need watch, informers, typed resources or a controller framework: it has none of them. It reads a kubeconfig only in the way `kubeconfigConfig` says (token or client certificate; no `exec` plugins, no `auth-provider`, no merging of several files, no YAML flow style such as `{cluster: a, user: b}`: a file written that way is refused with a `KubeError` that names the line; write it in block style, as `kubectl` does, e.g. with `kubectl config view --raw --flatten > file`).
 
 ## Parts
 
