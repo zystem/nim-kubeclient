@@ -15,7 +15,7 @@ your program ──> Client ──> Transport ──> API server
                               CA file, one reconnect
 ```
 
-`Transport` is a plain proc type, so a test puts a fake in its place (see `tests/t_client.nim`).
+`Transport` is a plain proc type, so a test puts a fake in its place (see `tests/t_client.nim`); `TypedTransport` is the same with the Content-Type, for `patch` and `apply`.
 
 ## Try it (no cluster needed)
 

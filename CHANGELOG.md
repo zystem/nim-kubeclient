@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 - not yet released
+
+Added:
+- `patch(r, namespace, name, json)`: a JSON merge patch (`application/merge-patch+json`), outcome `oPatched`.
+- `apply(r, namespace, name, json, fieldManager, force = false)`: server-side apply (`application/apply-patch+yaml`), outcome `oApplied` (`code` 201 when the object was made, 200 when changed). A field that another manager owns is `oConflict` with the fields in `detail`; `force = true` takes them over.
+- `TypedTransport`, `newTypedTransport(cfg)` and `newClient(apiBase, TypedTransport)`: a transport that is given the Content-Type of the body. `Transport` and `newTransport` are unchanged (every body is `application/json`).
+- Tests: `patch` and `apply` against the fake server (the Content-Type, the path, the body and the query that reach it; the outcomes) and against a fake transport.
+
+Changed:
+- `Outcome` has two new values (`oPatched`, `oApplied`), so a `case` over it that has no `else` must handle them.
+
 ## 0.4.0 - not yet released
 
 Added:

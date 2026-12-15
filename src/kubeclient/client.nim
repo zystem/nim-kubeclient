@@ -1,4 +1,4 @@
-## Calls on the API: paged list, get, create, replace, delete, and the log of a Pod.
+## Calls on the API: paged list, get, create, replace, patch, apply, delete, and the log of a Pod.
 
 import std/[httpcore, strutils, uri]
 import yyjson
@@ -7,7 +7,7 @@ import ./[types, config, paths, transport]
 type
   Client* = object
     apiBase: string
-    send: Transport
+    send: TypedTransport
 
   StatusInfo* = object
     code*: int         ## the HTTP code
@@ -29,6 +29,7 @@ type
   Outcome* = enum
     oCreated, oExists, oDeleted, oAbsent, oFailed
     oReplaced, oConflict   ## added in 0.2.0, by `replace`
+    oPatched, oApplied     ## added in 0.5.0, by `patch` and `apply`
 
   WriteResult* = object
     outcome*: Outcome
@@ -39,11 +40,17 @@ type
 const DefaultPageSize* = 200
 
 proc newClient*(cfg: ClusterConfig): Client =
-  Client(apiBase: cfg.apiBase.strip(chars = {'/'}), send: newTransport(cfg))
+  Client(apiBase: cfg.apiBase.strip(chars = {'/'}), send: newTypedTransport(cfg))
+
+proc newClient*(apiBase: string; send: TypedTransport): Client =
+  ## For tests: any `TypedTransport` in place of the network; it sees the Content-Type of a patch.
+  Client(apiBase: apiBase.strip(chars = {'/'}), send: send)
 
 proc newClient*(apiBase: string; send: Transport): Client =
-  ## For tests: any `Transport` in place of the network.
-  Client(apiBase: apiBase.strip(chars = {'/'}), send: send)
+  ## For tests: any `Transport` in place of the network. It does not see the Content-Type: use a
+  ## `TypedTransport` to test `patch` and `apply`.
+  newClient(apiBase, proc(meth: HttpMethod; url, body, contentType: string): HttpResult {.gcsafe.} =
+    send(meth, url, body))
 
 proc statusInfo*(body: string; code: int): StatusInfo =
   ## A failed call answers with a Status object. Its `message` is what a
@@ -75,7 +82,7 @@ proc listAll*(c: Client; r: Resource; onItem: proc(item: JsonVal) {.closure.};
   while true:
     var resp: HttpResult
     try:
-      resp = c.send(HttpGet, base & listQuery(pageSize, cont, labelSelector, fieldSelector), "")
+      resp = c.send(HttpGet, base & listQuery(pageSize, cont, labelSelector, fieldSelector), "", "")
     except CatchableError as e:
       result.error = e.msg
       return
@@ -106,7 +113,7 @@ proc getObject*(c: Client; r: Resource; namespace, name: string): GetResult =
   let url = c.apiBase & objectPath(r, namespace, name)
   var resp: HttpResult
   try:
-    resp = c.send(HttpGet, url, "")
+    resp = c.send(HttpGet, url, "", "")
   except CatchableError as e:
     result.error = e.msg
     return
@@ -128,7 +135,7 @@ proc create*(c: Client; r: Resource; namespace, json: string): WriteResult =
   let url = c.apiBase & collectionPath(r, namespace)
   var resp: HttpResult
   try:
-    resp = c.send(HttpPost, url, json)
+    resp = c.send(HttpPost, url, json, "")
   except CatchableError as e:
     return WriteResult(outcome: oFailed, detail: e.msg)
   result.code = resp.code
@@ -165,7 +172,7 @@ proc remove*(c: Client; r: Resource; namespace, name: string;
     removeQuery(gracePeriodSeconds, propagationPolicy)
   var resp: HttpResult
   try:
-    resp = c.send(HttpDelete, url, "")
+    resp = c.send(HttpDelete, url, "", "")
   except CatchableError as e:
     return WriteResult(outcome: oFailed, detail: e.msg)
   result.code = resp.code
@@ -191,7 +198,7 @@ proc replace*(c: Client; r: Resource; namespace, name, json: string): WriteResul
   let url = c.apiBase & objectPath(r, namespace, name)
   var resp: HttpResult
   try:
-    resp = c.send(HttpPut, url, json)
+    resp = c.send(HttpPut, url, json, "")
   except CatchableError as e:
     return WriteResult(outcome: oFailed, detail: e.msg)
   result.code = resp.code
@@ -210,6 +217,63 @@ proc replace*(c: Client; r: Resource; namespace, name, json: string): WriteResul
     result.outcome = oFailed
     result.detail = st.message
     result.reason = st.reason
+
+proc sendPatch(c: Client; url, json, contentType: string; success: Outcome): WriteResult =
+  var resp: HttpResult
+  try:
+    resp = c.send(HttpPatch, url, json, contentType)
+  except CatchableError as e:
+    return WriteResult(outcome: oFailed, detail: e.msg)
+  result.code = resp.code
+  case resp.code
+  of 200, 201: result.outcome = success
+  of 404:
+    result.outcome = oAbsent
+    result.reason = statusInfo(resp.body, resp.code).reason
+  of 409:
+    result.outcome = oConflict
+    let st = statusInfo(resp.body, resp.code)
+    result.detail = st.message
+    result.reason = st.reason
+  else:
+    let st = statusInfo(resp.body, resp.code)
+    result.outcome = oFailed
+    result.detail = st.message
+    result.reason = st.reason
+
+proc patch*(c: Client; r: Resource; namespace, name, json: string): WriteResult =
+  ## A JSON merge patch (RFC 7386, `application/merge-patch+json`): `json` holds only what changes;
+  ## an object is merged into the one on the server, `null` removes a key, and a list is replaced
+  ## whole. Put `metadata.resourceVersion` into `json` to make the patch fail with `oConflict` (409)
+  ## when the object changed since you read it. 404 is `oAbsent`; a patch that the server refuses
+  ## (422 "Invalid", 415 for a resource that has no merge patch) is `oFailed` with its message.
+  ## Success is `oPatched`. The transport sends a request once more after a failure of the
+  ## connection: a merge patch that was accepted the first time is then applied again, which
+  ## changes nothing (it sets the same values), unless `json` holds a `resourceVersion`.
+  ## Raises ValueError for a bad name or namespace (nothing is sent).
+  sendPatch(c, c.apiBase & objectPath(r, namespace, name), json, "application/merge-patch+json", oPatched)
+
+proc apply*(c: Client; r: Resource; namespace, name, json, fieldManager: string;
+    force = false): WriteResult =
+  ## Server-side apply (`application/apply-patch+yaml`; JSON is YAML). `json` is the whole
+  ## object that you want to own, with `apiVersion`, `kind` and `metadata.name` (and
+  ## `metadata.namespace` for a namespaced one) equal to `name` and `namespace`; the server makes it,
+  ## or changes only the fields that this `fieldManager` owns, and drops the ones it owned before and
+  ## left out now. Do not put `resourceVersion` or `managedFields` in `json`. Success is `oApplied`:
+  ## `code` is 201 when the object was made and 200 when it was changed. `oConflict` (409) means
+  ## that another manager owns a field you set to another value: `detail` lists them; `force =
+  ## true` takes them over. A request that fails in the connection is sent once more; an apply is
+  ## the same when it is sent again. `fieldManager` is the name of the program: required, up to 128
+  ## characters, the same one for every call of the program. Raises ValueError for a bad name,
+  ## namespace or `fieldManager` (nothing is sent).
+  if fieldManager.len == 0 or fieldManager.len > 128:
+    raise newException(ValueError, "fieldManager must be 1 to 128 characters")
+  for ch in fieldManager:
+    if ch < ' ' or ch == '\x7f':
+      raise newException(ValueError, "bad fieldManager")
+  let url = c.apiBase & objectPath(r, namespace, name) & "?fieldManager=" & encodeUrl(fieldManager) &
+    (if force: "&force=true" else: "")
+  sendPatch(c, url, json, "application/apply-patch+yaml", oApplied)
 
 func isLabel(s: string): bool =
   if s.len == 0 or s.len > 63:
@@ -240,7 +304,7 @@ proc podLog*(c: Client; namespace, name: string; container = ""; tailLines = 40;
     (if parts.len > 0: "?" & parts.join("&") else: "")
   var resp: HttpResult
   try:
-    resp = c.send(HttpGet, url, "")
+    resp = c.send(HttpGet, url, "", "")
   except CatchableError as e:
     result.error = e.msg
     return

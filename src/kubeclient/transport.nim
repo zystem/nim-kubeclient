@@ -339,7 +339,7 @@ proc doRequest(tls: TlsConfig; meth: HttpMethod; url, body: string; headers: seq
       c.sendRecords()
     except CatchableError: discard
 
-proc newTransport*(cfg: ClusterConfig): Transport =
+proc newTypedTransport*(cfg: ClusterConfig): TypedTransport =
   ## The token file is read again for every request: a bound token is rotated.
   ##
   ## Every request has a connection of its own (`Connection: close`): nothing is kept between
@@ -359,14 +359,14 @@ proc newTransport*(cfg: ClusterConfig): Transport =
     raise newException(KubeError, "a client certificate is for an https server; apiBase is " & cfg.apiBase)
   if cfg.apiBase.toLowerAscii.startsWith("https:"):
     tls = newTlsContext(cfg)
-  result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+  result = proc(meth: HttpMethod; url, body, contentType: string): HttpResult {.gcsafe.} =
     {.cast(gcsafe).}:
       # JSON for the objects; the log of a Pod is text/plain. k3s 1.31 answers
       # the log with 200 to a request that accepts only JSON as well (checked
       # by hand), but a server need not.
       var h = @{"Accept": "application/json, text/plain;q=0.9, */*;q=0.8"}
       if body.len > 0:
-        h.add ("Content-Type", "application/json")
+        h.add ("Content-Type", if contentType.len > 0: contentType else: "application/json")
       if cfg.tokenFile.len > 0:
         h.add ("Authorization", "Bearer " & readFile(cfg.tokenFile).strip())
       elif cfg.token.len > 0:
@@ -377,3 +377,9 @@ proc newTransport*(cfg: ClusterConfig): Transport =
         except CatchableError:
           if attempt == 2:
             raise
+
+proc newTransport*(cfg: ClusterConfig): Transport =
+  ## `newTypedTransport` with `application/json` for every body (what a `Transport` can say).
+  let typed = newTypedTransport(cfg)
+  result = proc(meth: HttpMethod; url, body: string): HttpResult {.gcsafe.} =
+    typed(meth, url, body, "")
