@@ -79,3 +79,5 @@ Not run:
 - `replace` of a Secret (a ConfigMap was used).
 - A token that the kubelet rotates (the run above only replaced the file).
 - Large lists, and a 410 on a continue token from a real server (tested with a fake answer only).
+
+Run on 2026-12-17, on this machine (gcc 13.3, Nim 2.4.0): `tools/coverage.py run` (gcc coverage flags, every test program, line coverage of `src/` joined over the programs): 1152 of 1216 lines, 94.7 % (per file 92.5 to 98.3 %); this is line coverage by the C backend, not branch coverage, and it counts a line as run when any test program ran it. `tools/lint.py` (`nim check` with 13 warnings and the unused-declaration hint as errors, and `--styleCheck:error`): 14 files, 0 failed; `tools/test_lint.py` shows that unused imports, unused variables and wrong style are refused. Both are CI jobs (`static analysis (nim check)` and `coverage (lines of src/)`) that had not run on GitHub when this was written, and they are not required checks of `main`.
