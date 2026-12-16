@@ -1,0 +1,39 @@
+# Contributing
+
+Thank you for a bug report, a test, a fix or a document. By sending a change you agree that it is under the [MIT license](LICENSE) of the repository.
+
+## Before you start
+
+- **A bug**: open an issue with the version, what you did, what you expected and what happened. For a kubeconfig, take the keys, tokens and certificates out first. A fault that could be used against a user is not an issue: see [SECURITY.md](SECURITY.md).
+- **A new feature**: open an issue first and say what program needs it. This is a small client (see "Do not use it" in the [README](README.md)); watch, informers and typed resources are not goals.
+
+## Build and test
+
+You need Nim 2.2 or newer (the CI runs 2.2.12 and 2.4.2), `nimble`, and `python3` (the fake API server and the tools are Python).
+
+```bash
+nimble install --depsOnly
+nimble test
+```
+
+| Task | What it runs |
+|---|---|
+| `nimble test` | every test program of `tests/`; JUnit XML in `build/test-results/` |
+| `nimble asan` | the same under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer (`vm.mmap_rnd_bits` must be 28 or lower: `python3 -I tools/check_mmap_rnd.py`) |
+| `nimble tsan` | the same under ThreadSanitizer |
+| `nimble fuzz` | the fuzz targets of `fuzz/` for 60 seconds each; needs `clang` |
+
+A change is ready when `test`, `asan` and `tsan` pass; the CI runs them on every pull request and all four checks must be green before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_threads`.
+
+## Rules for a change
+
+- **A test with it.** A fix has a test that fails without it; a new call has tests for each outcome. Do not skip a test, raise a time limit or weaken an assertion to make it pass, and do not switch a sanitizer option off: mend the cause. A fault found by the fuzzer keeps its input in `fuzz/regress/`.
+- **The documents in the same change.** A new call, setting, error or outcome has its line in [docs/reference.md](docs/reference.md); a change that a user sees is in the [CHANGELOG](CHANGELOG.md); what was run (and what was not, with the date) goes into [docs/status.md](docs/status.md). Do not write that something works if it was not run: write "not run".
+- **Scripts** are written in Python or Nim, or in `ysh` when they are simple; a shell script only as short glue, quoted and checked. Programs are started with an argument list, never through a shell string (`shell=True`, `os.system`, `execCmd`).
+- **Test results are XML** (JUnit): whatever decides from them reads the XML, not the text of the console.
+- **Ports** that a test chooses are below 32768, or bound as port 0 (the range the kernel gives to connections is above that).
+- **Small changes.** One thing for each pull request, with the reason in its text and what was run.
+
+## Pull requests
+
+Branch from an up-to-date `main`, push the branch to your fork (or here, if you have write access) and open a pull request. The branch is deleted after the merge. The maintainer is one person; changes are merged when the checks are green and the maintainer has read them. A required second approval is not used for that reason.
