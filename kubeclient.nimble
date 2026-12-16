@@ -45,5 +45,11 @@ task tsan, "Runs the tests under ThreadSanitizer; JUnit XML in build/tsan-result
       "--passC:-fsanitize=thread --passL:-fsanitize=thread --path:src --nimcache:build/nimcache/tsan_" & t &
       " --out:build/tsan_" & t & " tests/" & t & ".nim --xml:build/tsan-results/" & t & ".xml"
 
+task lint, "Static checks: nim check with the useful warnings as errors, and the style check; JUnit XML in build/lint-results/":
+  exec "python3 -I tools/lint.py"
+
+task coverage, "Line coverage of src/ by every test program (fails below 80 %); JUnit XML in build/coverage-results/":
+  exec "python3 -I tools/coverage.py run --min 80"
+
 task fuzz, "Builds the fuzz targets (clang, libFuzzer, ASan, UBSan) and fuzzes each for 60 seconds; JUnit XML in build/fuzz-results/":
   exec "python3 -I tools/fuzz.py run --seconds 60"
