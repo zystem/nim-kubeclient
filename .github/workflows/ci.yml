@@ -104,3 +104,53 @@ jobs:
           name: tsan-results
           path: build/tsan-results
           retention-days: 14
+
+  lint:
+    # The compiler's analysis with the useful warnings as errors, and the style check (`tools/lint.py`).
+    name: static analysis (nim check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
+        with:
+          nim-version: "2.4.0"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nimble install --depsOnly -y
+      - run: python3 -I tools/lint.py
+      - run: python3 -I tools/junit_check.py build/lint-results lint
+      - run: python3 -I tools/test_lint.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lint-results
+          path: build/lint-results
+          retention-days: 14
+
+  coverage:
+    # How much of src/ the tests run (gcc's coverage through the C backend, joined over every test program;
+    # `tools/coverage.py`). Fails below 80 % of the lines that hold code.
+    name: coverage (lines of src/)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
+        with:
+          nim-version: "2.4.0"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nimble install --depsOnly -y
+      - run: python3 -I tools/coverage.py run --min 80
+      - run: python3 -I tools/junit_check.py build/coverage-results coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: |
+            build/coverage-results
+            build/coverage/summary.json
+          retention-days: 14
