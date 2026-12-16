@@ -124,6 +124,8 @@ It is not in the nimble package list: `nimble install kubeclient` by name does n
 | look up a proc, a default or an error | [docs/reference.md](docs/reference.md) |
 | know what was run and what was not | [docs/status.md](docs/status.md) |
 | see what changed in a version | [CHANGELOG.md](CHANGELOG.md) |
+| report a vulnerability | [SECURITY.md](SECURITY.md) |
+| report a bug or send a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | run the tests | `nimble test` (writes JUnit XML to `build/test-results/`) |
 | run the tests under the sanitizers | `nimble asan` (AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer; JUnit XML in `build/asan-results/`; `vm.mmap_rnd_bits` must be 28 or lower, check it with `python3 -I tools/check_mmap_rnd.py`) |
 | fuzz the readers of a kubeconfig | `nimble fuzz` (needs `clang`; builds `fuzz/fuzz_*.nim` with libFuzzer, ASan and UBSan, replays `fuzz/regress/` and `fuzz/corpus/`, fuzzes 60 s each; JUnit XML in `build/fuzz-results/`) |
