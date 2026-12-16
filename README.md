@@ -128,5 +128,5 @@ It is not in the nimble package list: `nimble install kubeclient` by name does n
 | report a bug or send a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | run the tests | `nimble test` (writes JUnit XML to `build/test-results/`) |
 | run the tests under the sanitizers | `nimble asan` (AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer; JUnit XML in `build/asan-results/`; `vm.mmap_rnd_bits` must be 28 or lower, check it with `python3 -I tools/check_mmap_rnd.py`) |
-| fuzz the readers of a kubeconfig | `nimble fuzz` (needs `clang`; builds `fuzz/fuzz_*.nim` with libFuzzer, ASan and UBSan, replays `fuzz/regress/` and `fuzz/corpus/`, fuzzes 60 s each; JUnit XML in `build/fuzz-results/`) |
+| fuzz the readers of a kubeconfig and of an HTTP answer | `nimble fuzz` (needs `clang`; builds `fuzz/fuzz_*.nim` with libFuzzer, ASan and UBSan, replays `fuzz/regress/` and `fuzz/corpus/`, fuzzes 60 s each; JUnit XML in `build/fuzz-results/`) |
 | run the tests under ThreadSanitizer | `nimble tsan` (JUnit XML in `build/tsan-results/`; the same `vm.mmap_rnd_bits` limit; `tests/t_threads.nim` runs several threads, a client for each) |
