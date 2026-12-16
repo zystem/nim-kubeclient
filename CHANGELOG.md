@@ -7,7 +7,7 @@ Fixed:
 
 Added:
 - `kubeconfigFromText(text, file, context = "")`: `kubeconfigConfig` for a text that is already read.
-- Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. Not yet in CI.
+- Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. `.github/workflows/fuzz.yml` runs them in CI: 120 s per target on every pull request, 1 hour per target weekly; the log says how many hours really ran.
 
 ## 0.5.0 - not yet released
 
