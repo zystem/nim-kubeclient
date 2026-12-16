@@ -16,7 +16,7 @@ What happens next: the maintainer reads it, tells you whether it is a fault of t
 
 - The check of the server's certificate or of its name is skipped, weakened or can be bypassed.
 - A token, a key or a client certificate is sent to a server that was not meant, or shows up in an error message or a log.
-- A kubeconfig or an answer of the API server makes the program crash, hang, run a program, read a file that the kubeconfig did not name, or use more memory than the size of the input explains. (The kubeconfig reader is fuzzed; the HTTP reader is written here too and is not yet; see [docs/status.md](docs/status.md).)
+- A kubeconfig or an answer of the API server makes the program crash, hang, run a program, read a file that the kubeconfig did not name, or use more memory than the size of the input explains. (The kubeconfig readers and the reader of an HTTP answer are fuzzed; TLS is BearSSL's, not fuzzed here; see [docs/status.md](docs/status.md).)
 - A kubeconfig that asks for something this package cannot do (for example `insecure-skip-tls-verify: true`, an `exec` plugin) is read as one that asks for less.
 
 ## What does not count here

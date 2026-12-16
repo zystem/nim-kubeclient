@@ -3,10 +3,9 @@
 
 import std/[atomics, httpcore, net, os, posix, strutils, uri]
 import bearssl_tls
-import ./[types, config]
+import ./[types, config, httpread]
 
 const
-  maxHeaderBytes = 64 * 1024
   ## Where the system's CA bundle is looked for when `caFile` is "" (`SSL_CERT_FILE` first).
   systemBundles* = ["/etc/ssl/certs/ca-certificates.crt",   # Debian, Ubuntu, Alpine
                     "/etc/pki/tls/certs/ca-bundle.crt",     # Fedora, RHEL
@@ -210,82 +209,6 @@ proc fill(c: var Conn): bool =
       return true
   c.eof = true
   false
-
-proc cutShort(what: string): ref IOError =
-  newException(IOError, "the answer was cut short (" & what & ")")
-
-proc readLine(c: var Conn): string =
-  while true:
-    let i = c.buf.find("\r\n", c.pos)
-    if i >= 0:
-      result = c.buf[c.pos ..< i]
-      c.pos = i + 2
-      return
-    if c.buf.len - c.pos > maxHeaderBytes:
-      raise newException(IOError, "a line of the answer is longer than " & $maxHeaderBytes & " bytes")
-    if not c.fill(): raise cutShort("in the header")
-
-proc readExactly(c: var Conn; n: int; into: var string) =
-  while c.buf.len - c.pos < n:
-    if not c.fill(): raise cutShort("the body is shorter than its length")
-  into.add c.buf[c.pos ..< c.pos + n]
-  c.pos += n
-
-proc readToEnd(c: var Conn; into: var string) =
-  while c.fill(): discard
-  into.add c.buf[c.pos .. ^1]
-  c.pos = c.buf.len
-
-proc readChunked(c: var Conn; into: var string) =
-  while true:
-    let line = c.readLine()
-    let hex = line.split(';', 1)[0].strip()
-    var size: int
-    try:
-      if hex.len == 0 or hex.len > 15: raise newException(ValueError, "")
-      size = parseHexInt(hex)
-    except ValueError:
-      raise newException(IOError, "a bad chunk size in the answer: " & line.substr(0, 40))
-    if size == 0:
-      while c.readLine().len > 0: discard     # trailers
-      return
-    c.readExactly(size, into)
-    if c.readLine().len != 0:
-      raise newException(IOError, "a chunk of the answer does not end where its size says")
-
-proc readResponse(c: var Conn): HttpResult =
-  while true:
-    let status = c.readLine()
-    # "HTTP/1.1 200 OK"; the reason may be missing
-    let parts = status.split(' ', 2)
-    if parts.len < 2 or not parts[0].startsWith("HTTP/1.") or parts[1].len != 3:
-      raise cutShort("status line " & status.substr(0, 40).escape)
-    try:
-      result.code = parseInt(parts[1])
-    except ValueError:
-      raise cutShort("status line " & status.substr(0, 40).escape)
-    var length = -1
-    var chunked = false
-    while true:
-      let h = c.readLine()
-      if h.len == 0: break
-      let colon = h.find(':')
-      if colon <= 0: raise newException(IOError, "a bad header line in the answer: " & h.substr(0, 40).escape)
-      let name = h[0 ..< colon].strip().toLowerAscii
-      let value = h[colon + 1 .. ^1].strip()
-      if name == "transfer-encoding" and value.toLowerAscii.contains("chunked"):
-        chunked = true
-      elif name == "content-length":
-        try: length = parseInt(value)
-        except ValueError: raise newException(IOError, "a bad Content-Length in the answer: " & value.escape)
-        if length < 0: raise newException(IOError, "a bad Content-Length in the answer: " & value.escape)
-    if result.code in 100 .. 199:
-      continue                                # an interim answer; the real one follows
-    if result.code in [204, 304]: return
-    if chunked: c.readChunked(result.body)
-    elif length >= 0: c.readExactly(length, result.body)
-    else: c.readToEnd(result.body)
-    return
 
 proc connect(host: string; port: int; timeoutMs: int): Socket =
   ## Every address family in turn (IPv6 literals and names that resolve only to IPv6 too).

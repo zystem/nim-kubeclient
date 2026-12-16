@@ -62,8 +62,11 @@ def fuzz(name, seconds):
     crashes.mkdir(parents=True, exist_ok=True)
     cmd = [str(OUT / ("fuzz_" + name)), "-max_total_time=%d" % seconds, "-max_len=65536",
            "-artifact_prefix=%s/%s-" % (crashes, name)]
-    if (FUZZ / "yaml.dict").is_file():
-        cmd.append("-dict=" + str(FUZZ / "yaml.dict"))
+    # a dictionary of the target's own (fuzz/<name>.dict); the kubeconfig target uses the YAML one
+    for d in (name, "yaml" if name == "kubeconfig" else name):
+        if (FUZZ / (d + ".dict")).is_file():
+            cmd.append("-dict=" + str(FUZZ / (d + ".dict")))
+            break
     # the new corpus first (where libFuzzer writes), then the committed seeds (read only)
     cmd += [str(corpus), str(FUZZ / "corpus" / name)]
     done = subprocess.run(cmd, capture_output=True, text=True, env=ENV)

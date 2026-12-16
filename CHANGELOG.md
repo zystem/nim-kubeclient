@@ -3,11 +3,13 @@
 ## 0.5.1 - not yet released
 
 Fixed:
+- The reader of an HTTP answer took a status line such as `HTTP/1.1 000 OK`, `+20` or `2_0` for an answer. It now accepts only 100 to 599 in three digits. Found by the fuzz target, 2026-12-16.
+- A header line longer than 64 KiB was refused only when it arrived in pieces; one that arrived in one read was accepted. The limit now holds however the bytes arrive.
 - The kubeconfig reader ended the program with a stack overflow for a text of thousands of nested lines (`- - - ...`, or a mapping in a mapping). It now refuses lists and mappings nested more than 64 levels deep with a `YamlError` (and `KubeError` from `kubeconfigConfig`) that names the line. A kubeconfig has about six levels. Found by the fuzz target, 2026-12-16.
 
 Added:
 - `kubeconfigFromText(text, file, context = "")`: `kubeconfigConfig` for a text that is already read.
-- Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. `.github/workflows/fuzz.yml` runs them in CI: 120 s per target on every pull request, 1 hour per target weekly; the log says how many hours really ran.
+- Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. The reader of an HTTP answer moved out of `transport` into `kubeclient/httpread` (it reads from any source of bytes) with a fuzz target, `fuzz/fuzz_http.nim`, that checks that pieces of 1, 13 and 1000 bytes give the same result as all at once, and `tests/t_httpread.nim`. `.github/workflows/fuzz.yml` runs the targets in CI: 120 s per target on every pull request, 1 hour per target weekly; the log says how many hours really ran.
 
 ## 0.5.0 - not yet released
 
