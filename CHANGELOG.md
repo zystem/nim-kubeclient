@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 - not yet released
+
+Fixed:
+- The kubeconfig reader ended the program with a stack overflow for a text of thousands of nested lines (`- - - ...`, or a mapping in a mapping). It now refuses lists and mappings nested more than 64 levels deep with a `YamlError` (and `KubeError` from `kubeconfigConfig`) that names the line. A kubeconfig has about six levels. Found by the fuzz target, 2026-12-16.
+
+Added:
+- `kubeconfigFromText(text, file, context = "")`: `kubeconfigConfig` for a text that is already read.
+- Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. Not yet in CI.
+
 ## 0.5.0 - not yet released
 
 Added:

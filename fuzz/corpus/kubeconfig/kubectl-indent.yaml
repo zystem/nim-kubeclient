@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Config
+current-context: admin@home
+clusters:
+  - name: home
+  cluster:
+    server: https://10.0.0.1:6443/
+    certificate-authority-data: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJzekNDQVZtZ0F3SUJBZ0lVUTBOVFZFVlRWQT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+contexts:
+  - name: admin@home
+  context:
+    cluster: home
+    user: admin
+users:
+  - name: admin
+  user:
+    client-certificate-data: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJzekNDQVZtZ0F3SUJBZ0lVUTBOVFZFVlRWQT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+    client-key-data: LS0tLS1CRUdJTiBFQyBQUklWQVRFIEtFWS0tLS0tCkFBQUEKLS0tLS1FTkQgRUMgUFJJVkFURSBLRVktLS0tLQo=

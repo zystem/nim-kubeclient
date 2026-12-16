@@ -1,5 +1,5 @@
 # Package
-version       = "0.5.0"
+version       = "0.5.1"
 author        = "Andrii Zagriadskyi"
 description   = "Small Kubernetes API client: in-cluster config or a kubeconfig (token or client certificate), paged list, get, create, replace, patch, server-side apply, delete"
 license       = "MIT"
@@ -44,3 +44,6 @@ task tsan, "Runs the tests under ThreadSanitizer; JUnit XML in build/tsan-result
     exec "nim c -r --threads:on --mm:orc -d:useMalloc --debugger:native " &
       "--passC:-fsanitize=thread --passL:-fsanitize=thread --path:src --nimcache:build/nimcache/tsan_" & t &
       " --out:build/tsan_" & t & " tests/" & t & ".nim --xml:build/tsan-results/" & t & ".xml"
+
+task fuzz, "Builds the fuzz targets (clang, libFuzzer, ASan, UBSan) and fuzzes each for 60 seconds; JUnit XML in build/fuzz-results/":
+  exec "python3 -I tools/fuzz.py run --seconds 60"

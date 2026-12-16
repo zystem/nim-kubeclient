@@ -130,6 +130,26 @@ map: {}
     except YamlError as e:
       check e.msg.startsWith("line 2:")
 
+suite "the YAML reader: nesting (found by the fuzz target, 2026-12-16)":
+  proc nested(levels: int; item: string): string =
+    for i in 0 ..< levels:
+      result.add repeat(' ', i) & item & "\n"
+
+  test "20000 nested lists are an error, not a stack overflow":
+    # one line, "- - - ... x": every dash is a list inside the list before it
+    for text in [repeat("- ", 20000) & "x", nested(3000, "a:") & repeat(' ', 3000) & "a: x"]:
+      let e = try: (discard parseYamlSubset(text); "")
+              except YamlError as e: e.msg
+      check "levels deep" in e and e.startsWith("line ")
+
+  test "the limit is MaxDepth: that many levels are read, one more is refused":
+    for item in ["a:", "-"]:
+      # the last line holds a scalar after the last indicator, so the number of blocks is `levels`
+      let ok = nested(MaxDepth - 1, item) & repeat(' ', MaxDepth - 1) & (if item == "-": "- x" else: "a: x") & "\n"
+      discard parseYamlSubset(ok)
+      let tooDeep = nested(MaxDepth, item) & repeat(' ', MaxDepth) & (if item == "-": "- x" else: "a: x") & "\n"
+      expect YamlError: discard parseYamlSubset(tooDeep)
+
 suite "kubeconfigConfig":
   setup:
     removeDir dir
