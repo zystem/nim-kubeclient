@@ -74,21 +74,10 @@ proc kubeconfigPath(path: string): string =
     return env
   getHomeDir() / ".kube" / "config"
 
-proc kubeconfigConfig*(path = ""; context = ""): ClusterConfig =
-  ## The cluster of a kubeconfig file. `path` "" is the file in `KUBECONFIG` (one file; several
-  ## are refused), else `~/.kube/config`. `context` "" is the `current-context` of the file;
-  ## a name is matched exactly (`admin@home` is a name). Raises KubeError.
-  ##
-  ## Read: `server`, `certificate-authority(-data)`, `client-certificate(-data)`,
-  ## `client-key(-data)`, `token`, `tokenFile`. A path in the file that is not absolute is taken
-  ## from the directory of the file. The data fields are base64 of a PEM text. Refused, with the
-  ## reason: `exec`, `auth-provider`, `username`/`password`, impersonation (`as`...),
-  ## `insecure-skip-tls-verify: true`, `proxy-url`, `tls-server-name`, any key not listed, and a
-  ## field given both as data and as a file. The client key must be RSA or ECDSA (Ed25519 is
-  ## not supported by BearSSL; `newClient` says so).
-  let file = kubeconfigPath(path)
-  let src = try: readFile(file)
-            except IOError as e: raise newException(KubeError, "cannot read the kubeconfig " & file & ": " & e.msg)
+proc kubeconfigFromText*(src, file: string; context = ""): ClusterConfig =
+  ## The same as `kubeconfigConfig`, for the text of a kubeconfig that is already read: `file` is
+  ## only the name in the messages and the directory that a relative path in the text is taken from.
+  ## Raises KubeError. (The fuzz target calls it with any bytes.)
   let root = try: parseYamlSubset(src)
              except YamlError as e: raise inFile(file, e.msg)
   let dir = absolutePath(file).parentDir
@@ -139,3 +128,20 @@ proc kubeconfigConfig*(path = ""; context = ""): ClusterConfig =
     result.token = scalarOf(file, user.get("token"), "token")
     let tokenPath = scalarOf(file, user.get("tokenFile"), "tokenFile")
     if tokenPath.len > 0: result.tokenFile = fileOf(dir, tokenPath)
+
+proc kubeconfigConfig*(path = ""; context = ""): ClusterConfig =
+  ## The cluster of a kubeconfig file. `path` "" is the file in `KUBECONFIG` (one file; several
+  ## are refused), else `~/.kube/config`. `context` "" is the `current-context` of the file;
+  ## a name is matched exactly (`admin@home` is a name). Raises KubeError.
+  ##
+  ## Read: `server`, `certificate-authority(-data)`, `client-certificate(-data)`,
+  ## `client-key(-data)`, `token`, `tokenFile`. A path in the file that is not absolute is taken
+  ## from the directory of the file. The data fields are base64 of a PEM text. Refused, with the
+  ## reason: `exec`, `auth-provider`, `username`/`password`, impersonation (`as`...),
+  ## `insecure-skip-tls-verify: true`, `proxy-url`, `tls-server-name`, any key not listed, and a
+  ## field given both as data and as a file. The client key must be RSA or ECDSA (Ed25519 is
+  ## not supported by BearSSL; `newClient` says so).
+  let file = kubeconfigPath(path)
+  let src = try: readFile(file)
+            except IOError as e: raise newException(KubeError, "cannot read the kubeconfig " & file & ": " & e.msg)
+  kubeconfigFromText(src, file, context)

@@ -1,0 +1,15 @@
+current-context: x
+contexts:
+- name: x
+  context:
+    cluster: c
+    user: u
+clusters:
+- name: c
+  cluster:
+    server: https://h
+users:
+- name: u
+  user:
+    exec:
+      command: aws

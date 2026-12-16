@@ -31,6 +31,12 @@ type
   Parser = object
     lines: seq[Line]
     pos: int
+    depth: int
+
+const MaxDepth* = 64
+  ## How deep a mapping or a list may sit in another. A kubeconfig has about six levels; the limit
+  ## is there because the reader calls itself for each level, and a text of 20000 nested lines
+  ## would end the program with a stack overflow instead of an error.
 
 proc fail(line: int; msg: string) {.noreturn.} =
   raise newException(YamlError, "line " & $line & ": " & msg)
@@ -135,7 +141,15 @@ proc nullNode(line: int): Node = Node(kind: nkScalar, line: line, text: "")
 
 proc parseBlock(p: var Parser; indent: int): Node
 
+proc enter(p: var Parser) =
+  ## Every list and mapping is a level, however it is written (a list at the indent of its key too).
+  if p.depth >= MaxDepth:
+    fail(p.lines[p.pos].no, "nested more than " & $MaxDepth & " levels deep")
+  inc p.depth
+
 proc parseSeq(p: var Parser; indent: int): Node =
+  p.enter()
+  defer: dec p.depth
   result = Node(kind: nkSeq, line: p.lines[p.pos].no)
   while p.pos < p.lines.len:
     let ln = p.lines[p.pos]
@@ -161,6 +175,8 @@ proc parseSeq(p: var Parser; indent: int): Node =
       result.items.add scalarNode(rest, ln.no)
 
 proc parseMap(p: var Parser; indent: int): Node =
+  p.enter()
+  defer: dec p.depth
   result = Node(kind: nkMap, line: p.lines[p.pos].no)
   while p.pos < p.lines.len:
     let ln = p.lines[p.pos]

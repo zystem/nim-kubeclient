@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Config
+current-context: "a@b"
+clusters:
+  - name: c
+    cluster:
+      server: 'https://k.example:6443'
+      certificate-authority: ca.pem
+contexts:
+  - name: "a@b"
+    context: {cluster: c, user: u}
+users:
+  - name: u
+    user:
+      token: abc # a comment
+      tokenFile: /var/run/token

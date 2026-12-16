@@ -10,6 +10,7 @@ Import `kubeclient`. Build with `--threads:on`; `-d:ssl` is not needed (TLS is B
 | `devConfig(apiBase, tokenFile = "")` | For `kubectl proxy` or a fake server. Plain HTTP is allowed. An empty `tokenFile` sends no token. |
 | `ownNamespace(saDir)` | The namespace of this Pod, "" outside a cluster. |
 | `kubeconfigConfig(path = "", context = "")` | The cluster of a kubeconfig file, for a program outside a cluster. See [Kubeconfig](#kubeconfig). |
+| `kubeconfigFromText(text, file, context = "")` | The same for a text that is already read; `file` is the name in the messages and the directory that relative paths are taken from. It is what the fuzz target calls. |
 
 ### The fields of `ClusterConfig`
 
@@ -38,7 +39,7 @@ All of it is read once, by `newClient`, and a change needs a new client. A clien
 
 A path that is not absolute is taken from the directory of the kubeconfig. A field given both as data and as a path is refused, as `kubectl` does. `extensions`, `namespace` and `disable-compression` are accepted and not used.
 
-Refused, each with a `KubeError` that names the key and the line: the user's `exec` (a credential plugin runs a program), `auth-provider`, `username` and `password`, impersonation (`as`, `as-groups`, `as-uid`, `as-user-extra`); the cluster's `insecure-skip-tls-verify: true` (`false` is fine), `proxy-url`, `tls-server-name`; any other key; YAML that `kubeclient/kubeyaml` does not read (flow style other than an empty `[]` or `{}`, anchors, aliases, tags, block scalars `|` and `>`, a value over several lines, a tab in the indent, a repeated key, more than one document). Some tools write a context as `{cluster: a, user: b}`; that is flow style and is refused with a `KubeError` that names the line (the words differ with the shape of the line, e.g. "a colon inside a plain value: quote it"). `kubectl config view --raw --flatten` rewrites the file in block style.
+Refused, each with a `KubeError` that names the key and the line: the user's `exec` (a credential plugin runs a program), `auth-provider`, `username` and `password`, impersonation (`as`, `as-groups`, `as-uid`, `as-user-extra`); the cluster's `insecure-skip-tls-verify: true` (`false` is fine), `proxy-url`, `tls-server-name`; any other key; YAML that `kubeclient/kubeyaml` does not read (flow style other than an empty `[]` or `{}`, anchors, aliases, tags, block scalars `|` and `>`, a value over several lines, a tab in the indent, a repeated key, more than one document, lists and mappings nested more than 64 levels deep: a hostile file would otherwise end the program with a stack overflow). Some tools write a context as `{cluster: a, user: b}`; that is flow style and is refused with a `KubeError` that names the line (the words differ with the shape of the line, e.g. "a colon inside a plain value: quote it"). `kubectl config view --raw --flatten` rewrites the file in block style.
 
 `ClusterConfig.timeoutMs` 0 means 30000 ms. `caFile` empty means the system's CA bundle: the file in `SSL_CERT_FILE`, else the first of `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/ca-bundle.pem`, `/etc/ssl/cert.pem` that exists (`systemBundles`). `caFile` is read once, by `newClient`; a CA that is renewed needs a new client.
 

@@ -60,6 +60,13 @@ Run on 2026-12-15 for 0.5.0 (`patch` and `apply`), on this machine (Nim 2.4.0, g
 
 Not run for 0.5.0: `apply` to a namespace that does not exist (the token may not patch there: 403 `Forbidden`, `oFailed`), a merge patch of a custom resource and of a list (Pod containers), a patch over TLS 1.2, and `patch` and `apply` through a kubeconfig.
 
+Run on 2026-12-16 for 0.5.1 (fuzzing of the kubeconfig readers), on this machine (clang 18, Nim 2.4.0, libFuzzer with ASan and UBSan): `fuzz/fuzz_yaml.nim` (the YAML reader: only `YamlError` that names the line; no duplicate key; read, written and read again is the same tree) and `fuzz/fuzz_kubeconfig.nim` (`kubeconfigFromText`: only `KubeError` that names the file; the rules of the result; two reads of one text give one answer), from the seeds of `fuzz/corpus/`. Two faults found and mended:
+
+- A text of 20000 nested lines overflowed the stack (the reader calls itself for each level): found by hand after the first 45 s run had found nothing, because the default input length is 4096 bytes and `tools/fuzz.py` now sets 65536. The reader now refuses more than 64 levels (`MaxDepth`).
+- The first form of that limit counted the levels of the syntax, so a list at the indent of its key (kubectl's style) cost nothing and the same tree written with an indent cost one: the round-trip check of the YAML target found it in under 4 minutes (input 446 bytes, kept in `fuzz/regress/yaml/`). Every list and mapping is a level now.
+
+After the fixes: 4 minutes of each target in one run (2.8 million runs of the kubeconfig target, no fault), then `tools/fuzz.py run --seconds 60` (60 s of each target, replay of `fuzz/regress/` and `fuzz/corpus/`, 6 cases, 0 failed, JUnit XML read by `tools/junit_check.py`). Not run: a long run (hours), a run in CI, the HTTP response parser (it reads a socket and must be made to read bytes first), arm64.
+
 Not run for 0.3.0: a real server that offers TLS 1.2 only (the client was limited to 1.2 against the real server; the fake server of `t_tls` offers only 1.2).
 
 Not run:
