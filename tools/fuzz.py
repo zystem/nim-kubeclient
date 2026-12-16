@@ -124,6 +124,9 @@ def main(argv):
     write_xml(cases)
     for name, took, code, text in cases:
         print("%-28s %s  %6.1f s" % (name, "ok  " if code == 0 else "FAIL", took))
+    # measured by the run itself, not the wall clock of a deadline: only the fuzz cases count
+    fuzzed = sum(c[1] for c in cases if c[0].startswith("fuzz "))
+    print("fuzzing that really ran: %.2f hours (%.0f s)" % (fuzzed / 3600, fuzzed))
     return 0 if all(c[2] == 0 for c in cases) else 1
 
 

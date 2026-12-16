@@ -23,6 +23,8 @@ nimble test
 | `nimble tsan` | the same under ThreadSanitizer |
 | `nimble fuzz` | the fuzz targets of `fuzz/` for 60 seconds each; needs `clang` |
 
+The CI (`.github/workflows/fuzz.yml`) fuzzes 120 s per target on every pull request and push to `main`, and 1 hour per target every Monday; a crash input is kept as the artifact `fuzz-crashes`. It is not yet a required check.
+
 A change is ready when `test`, `asan` and `tsan` pass; the CI runs them on every pull request and all four checks must be green before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_threads`.
 
 ## Rules for a change
