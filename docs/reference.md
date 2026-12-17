@@ -8,6 +8,7 @@ Import `kubeclient`. Build with `--threads:on`; `-d:ssl` is not needed (TLS is B
 |---|---|
 | `inClusterConfig(saDir = "/var/run/secrets/kubernetes.io/serviceaccount")` | Reads `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` (default 443; an IPv6 host is put in brackets) and needs `token` and `ca.crt` in `saDir`. Raises `KubeError` when one is missing. |
 | `devConfig(apiBase, tokenFile = "")` | For `kubectl proxy` or a fake server. Plain HTTP is allowed. An empty `tokenFile` sends no token. |
+| `cleartextTokenWarning(cfg)` | "" or a warning text: the config sends a token to an `http` server that is not on loopback (the token crosses the network in clear text). `newClient` writes it to stderr, once, and goes on. `127.x`, `::1` and `localhost` get none. |
 | `ownNamespace(saDir)` | The namespace of this Pod, "" outside a cluster. |
 | `kubeconfigConfig(path = "", context = "")` | The cluster of a kubeconfig file, for a program outside a cluster. See [Kubeconfig](#kubeconfig). |
 | `kubeconfigFromText(text, file, context = "")` | The same for a text that is already read; `file` is the name in the messages and the directory that relative paths are taken from. It is what the fuzz target calls. |

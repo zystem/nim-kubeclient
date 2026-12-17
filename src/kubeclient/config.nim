@@ -1,6 +1,6 @@
 ## Where the API server is and how to talk to it.
 
-import std/[os, strutils]
+import std/[os, strutils, uri]
 import ./types
 
 const
@@ -40,3 +40,14 @@ proc ownNamespace*(saDir = ServiceAccountDir): string =
   ## The namespace of this Pod; "" outside a cluster.
   let f = saDir / "namespace"
   if fileExists(f): readFile(f).strip() else: ""
+
+proc cleartextTokenWarning*(cfg: ClusterConfig): string =
+  ## "" or a warning: the config sends a token to an `http` server that is not on this machine, so
+  ## the token crosses the network in clear text. `newClient` writes it to stderr. A loopback
+  ## server (`kubectl proxy`, a test) is the intended use of `http` and gets no warning.
+  let u = parseUri(cfg.apiBase)
+  if u.scheme.toLowerAscii != "http": return ""
+  if cfg.tokenFile.len == 0 and cfg.token.len == 0: return ""
+  let host = u.hostname.toLowerAscii
+  if host == "localhost" or host == "::1" or host == "127.0.0.1" or host.startsWith("127."): return ""
+  "kubeclient: warning: " & cfg.apiBase & " is an http URL and the config has a token: the token is sent in clear text; use https"
