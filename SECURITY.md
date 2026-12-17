@@ -10,7 +10,7 @@ Use GitHub's private report: on the repository's page open **Security**, then **
 
 Say what you can of this: the version (or commit), what you did, what you expected and what happened, and an input that shows it (a kubeconfig or an HTTP answer with the secrets taken out). A crash found by a fuzzer is welcome with the input file.
 
-What happens next: the maintainer reads it, tells you whether it is a fault of this package, and if it is, mends it in a new release and names you in the CHANGELOG if you wish. This is one person's work, not a service: there is no promised time.
+What happens next: the maintainer reads it, tells you whether it is a fault of this package, and if it is, mends it in a new release and names you in the CHANGELOG if you wish. You get an answer within 14 days that says whether it is a fault of this package. If it is, the fix goes into a new release, and the date of that release is given in the answer, because it depends on the fault; the report becomes public with the fix (a GitHub security advisory and the CHANGELOG). This is one person's work, not a service: if the maintainer is away, the answer can be late, and [GOVERNANCE.md](GOVERNANCE.md) says what happens then.
 
 ## What counts
 
