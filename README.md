@@ -1,5 +1,8 @@
 # nim-kubeclient
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18264/badge)](https://www.bestpractices.dev/projects/18264)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/zystem/nim-kubeclient/badge)](https://scorecard.dev/viewer/?uri=github.com/zystem/nim-kubeclient)
+
 A small Kubernetes API client in Nim, with no dependency on `kubectl` or on OpenSSL: it lists objects page by page, and gets, creates, replaces, patches, applies and deletes them, from a Pod or from a kubeconfig.
 
 **Use it** when a small Nim program needs a few calls to the API server and you want one tested place for the token, the CA, the client certificate, the paging and the error messages.

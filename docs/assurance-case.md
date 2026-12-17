@@ -13,6 +13,16 @@ A Nim library, linked into a program that talks to a Kubernetes API server. It h
 | the author of a kubeconfig that the user is given | to run a program, read a file, skip a check, crash the program | write any bytes into a file that the user may open with the program |
 | a server that answers wrongly or hostilely | to crash the program, make it read endlessly or use all memory | send any bytes, any length, in any pieces |
 
+## Trust boundaries
+
+| Boundary | Inside (trusted) | Outside (not trusted) |
+|---|---|---|
+| the program's own code and its call of this package | the arguments the caller gives (a `ClusterConfig`, a resource, a name, an object) | nothing: but a name and a namespace are still checked, because a caller may pass what a user typed |
+| the kubeconfig file | nothing in it | every byte: it is read by the strict reader, and every key is checked against what can be honoured |
+| the network to the API server | the server whose certificate chains to the named CA and names the host or IP address | every byte on the wire before the handshake is verified, and every HTTP byte after it (the server may be hostile or broken) |
+| the files the config names (token, CA, client key) | the content, once read: it is the caller's secret | the path: it is only a path the kubeconfig names, relative to its directory |
+| BearSSL | TLS itself | not fuzzed or audited here |
+
 ## How the design answers them
 
 | Threat | Answer | Evidence |
@@ -25,6 +35,22 @@ A Nim library, linked into a program that talks to a Kubernetes API server. It h
 | A hostile or broken answer | the reader of an HTTP answer is bounded (a line at most 64 KiB; a body only as long as its length or its chunks say) and gives the same result however the bytes arrive | `tests/t_httpread.nim`, `fuzz/fuzz_http.nim`; the fuzz target found a status `000` that was accepted and it was mended |
 | A short answer taken for a whole one | a cut header or body is an error; a list reports `ok` | `tests/t_http.nim`, `tests/t_tls.nim` |
 | A stale or rotated token | read again for every request | `tests/t_http.nim` |
+
+## Common implementation weaknesses, and how each is countered
+
+| Weakness (CWE) | Counter | Evidence |
+|---|---|---|
+| Buffer overflow, out-of-bounds read (CWE-119, CWE-125) | Nim checks bounds at run time; the readers are fuzzed under AddressSanitizer | `fuzz/`, `nimble asan` |
+| Integer overflow (CWE-190) | Nim checks overflow at run time; a Content-Length or chunk size is parsed with a length limit and refused when it does not fit | `tests/t_httpread.nim` |
+| Uncontrolled recursion or resource use (CWE-674, CWE-400) | YAML nesting is limited to 64 levels, a line of an answer to 64 KiB; every wait on the network has a timeout | `tests/t_kubeconfig.nim`, `tests/t_httpread.nim`, `tests/t_tls.nim` ("the timeout holds") |
+| Path traversal (CWE-22) | a name or namespace is an allowlist (lower-case letters, digits, `-`, `.`, starting and ending with a letter or digit), so `..` and `/` never reach a path; found and mended in 0.5.1 (`.` and `..` were accepted) | `tests/t_paths.nim` |
+| Injection into the request (CWE-93, CWE-74) | the same allowlist; query values are URL-encoded; the field manager is refused if it has a control character | `tests/t_paths.nim`, `tests/t_client.nim` |
+| Improper certificate validation (CWE-295) | the check cannot be switched off; `insecure-skip-tls-verify: true` is refused | `tests/t_tls.nim`, `tests/t_kubeconfig.nim` |
+| Cleartext transmission of a secret (CWE-319) | **not countered when the URL is `http`**: see "What is left" | |
+| Insertion of a secret into a log or message (CWE-532) | errors name a key, a file and a line, never a value (a review rule, not a test) | [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Use of a hard-coded credential (CWE-798) | none; tests make throw-away keys; secret scanning with push protection is on | `tests/make_certs.py` |
+| Unchecked return value, unhandled error (CWE-252) | every failure is an exception or an `Outcome` the caller must read; a list says `ok = false` when incomplete | `tests/t_client.nim` |
+| Race condition (CWE-362) | one client for a thread; ThreadSanitizer on every pull request | `tests/t_threads.nim`, `nimble tsan` |
 
 ## Secure design principles that it follows
 
