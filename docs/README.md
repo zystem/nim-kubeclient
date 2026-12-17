@@ -9,5 +9,7 @@
 | [security-requirements.md](security-requirements.md) | reference: what the package promises about security, and what it does not |
 | [assurance-case.md](assurance-case.md) | explanation: the threats, the answers, the evidence, what is left |
 | [upgrading.md](upgrading.md) | how-to: moving a program from one version to the next |
+| [releasing.md](releasing.md) | how-to: the maintainer makes a release |
+| [verifying-releases.md](verifying-releases.md) | how-to: a user checks a release |
 
 The tutorial is the "Try it" section of the [README](../README.md).
