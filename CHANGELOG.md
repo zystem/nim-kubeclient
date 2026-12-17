@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 - not yet released
+## 0.5.1 - 2026-12-17
 
 Fixed:
 - A name or namespace of `.` or `..` was accepted and put into the path (`/pods/..` points at the namespace, not at a Pod). A name must now start and end with a lower-case letter or a digit, as Kubernetes requires of a DNS name; `ValueError` otherwise. Found while writing the assurance case, 2026-12-17.
