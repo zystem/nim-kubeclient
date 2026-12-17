@@ -20,7 +20,7 @@ Licences: a dependency must be permissive (MIT, BSD, Apache-2.0, ISC, MPL-2.0). 
 
 ## Findings of static analysis (SAST)
 
-**No SAST tool for Nim.** The analysis that exists is the compiler's own: `tools/lint.py` (`nim check` with the useful warnings and the unused-declaration hint as errors, and `--styleCheck:error`), and dynamic analysis: the tests under AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer and ThreadSanitizer, and the fuzz targets.
+**No SAST tool for Nim.** CodeQL (`.github/workflows/codeql.yml`, on every pull request, on `main` and weekly) reads the Python tools and the workflows, not the Nim code. For the Nim code the analysis that exists is the compiler's own: `tools/lint.py` (`nim check` with the useful warnings and the unused-declaration hint as errors, and `--styleCheck:error`), and dynamic analysis: the tests under AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer and ThreadSanitizer, and the fuzz targets.
 
 Threshold: a finding of any of them, of any severity, is fixed before the change is merged. There is no suppression of a sanitizer or a fuzz finding; a lint warning that is a mistake in the tool's list is fixed, never switched off. The checks `static analysis (nim check)`, `coverage (lines of src/)`, the sanitizers and `fuzz (short)` are required checks of the ruleset `main`, so a change with a finding cannot be merged. A finding that the weekly long fuzz run makes after a merge is fixed within 14 days for a crash, and its input goes into `fuzz/regress/`.
 

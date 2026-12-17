@@ -1,0 +1,42 @@
+name: CodeQL
+
+# CodeQL reads the Python tools (tools/*.py, tests/*.py) and the workflows themselves.
+# It has no Nim extractor: the Nim code is checked by tools/lint.py, the sanitizers and the fuzz targets.
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+  schedule:
+    - cron: '17 4 * * 3'
+
+permissions: read-all
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ "python", "actions" ]
+    steps:
+      - name: "Checkout code"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Start CodeQL"
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: "Analyze"
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"

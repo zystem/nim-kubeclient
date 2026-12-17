@@ -1,0 +1,6 @@
+# The fuzz inputs are data, not code. Some are deeply nested YAML on purpose (they test the depth
+# limit of src/kubeclient/kubeyaml.nim) and the YAML reader of CodeQL ends with a stack overflow on them.
+# Only fuzz/ is left out; the Python tools, the tests and the workflows are all read.
+paths-ignore:
+  - fuzz/corpus
+  - fuzz/regress
