@@ -8,6 +8,6 @@ This project follows the spirit of the [Contributor Covenant](https://www.contri
 
 **Not acceptable**: harassment, insults, personal or political attacks, publishing other people's private information, threats, sexualised language or attention, and anything else that would be out of place in a professional setting.
 
-**Enforcement.** The maintainer ([GOVERNANCE.md](GOVERNANCE.md)) may edit or remove comments, issues and pull requests that break these rules, and may block a person from the project's repository. Report a problem privately through GitHub's private vulnerability reporting of this repository (Security → Report a vulnerability: say "conduct" in the first line), or in a first message to the maintainer that holds no details. There is one maintainer and no promised time; reports are handled in confidence.
+**Enforcement.** The maintainer ([GOVERNANCE.md](GOVERNANCE.md)) may edit or remove comments, issues and pull requests that break these rules, and may block a person from the project's repository. Report a problem privately through GitHub's private vulnerability reporting of this repository (Security → Report a vulnerability: say "conduct" in the first line), or in a first message to the maintainer that holds no details. There is one maintainer; reports are handled in confidence and answered within 14 days, as for a vulnerability.
 
 This applies in the project's spaces (the repository, its issues and pull requests) and when someone represents the project in public.

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for a bug report, a test, a fix or a document. By sending a change you agree that it is under the [MIT license](LICENSE) of the repository.
+Thank you for a bug report, a test, a fix or a document. By sending a change you agree that it is under the [MIT license](LICENSE) of the repository, and you sign it off ([DCO](#sign-your-commits-dco)).
 
 ## Before you start
 
@@ -29,7 +29,7 @@ The CI (`.github/workflows/fuzz.yml`) fuzzes 120 s per target on every pull requ
 
 A release is made as in [docs/releasing.md](docs/releasing.md); `python3 -I tools/test_release.py` tests its check and build.
 
-A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them on every pull request and all five required checks must be green before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads`.
+A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them on every pull request and all eight required checks must be green (`test` on two Nim versions, `sanitizers` twice, `fuzz (short)`, `static analysis (nim check)`, `coverage`, `dco`) before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads`.
 
 ## Rules for a change
 
@@ -40,6 +40,10 @@ A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them 
 - **Test results are XML** (JUnit): whatever decides from them reads the XML, not the text of the console.
 - **Ports** that a test chooses are below 32768, or bound as port 0 (the range the kernel gives to connections is above that).
 - **Small changes.** One thing for each pull request, with the reason in its text and what was run.
+
+## Sign your commits (DCO)
+
+Every commit of a pull request carries a `Signed-off-by:` line, which says that you may send the change under the MIT licence ([DCO.md](DCO.md), the Developer Certificate of Origin). Add it with `git commit -s`; the check `dco` fails a pull request that has a commit without one (a commit by a bot is exempt). To add it to commits that are made: `git rebase --signoff main`.
 
 ## Pull requests
 
