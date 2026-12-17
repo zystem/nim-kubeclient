@@ -3,6 +3,7 @@
 ## 0.5.1 - not yet released
 
 Fixed:
+- A name or namespace of `.` or `..` was accepted and put into the path (`/pods/..` points at the namespace, not at a Pod). A name must now start and end with a lower-case letter or a digit, as Kubernetes requires of a DNS name; `ValueError` otherwise. Found while writing the assurance case, 2026-12-17.
 - The reader of an HTTP answer took a status line such as `HTTP/1.1 000 OK`, `+20` or `2_0` for an answer. It now accepts only 100 to 599 in three digits. Found by the fuzz target, 2026-12-16.
 - A header line longer than 64 KiB was refused only when it arrived in pieces; one that arrived in one read was accepted. The limit now holds however the bytes arrive.
 - The kubeconfig reader ended the program with a stack overflow for a text of thousands of nested lines (`- - - ...`, or a mapping in a mapping). It now refuses lists and mappings nested more than 64 levels deep with a `YamlError` (and `KubeError` from `kubeconfigConfig`) that names the line. A kubeconfig has about six levels. Found by the fuzz target, 2026-12-16.

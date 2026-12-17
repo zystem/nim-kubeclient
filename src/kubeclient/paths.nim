@@ -24,8 +24,12 @@ const
   CronJobs* = Resource(group: "batch", version: "v1", plural: "cronjobs", namespaced: true)
 
 func isValidName(s: string): bool =
-  ## What Kubernetes allows in a name (DNS subdomain) and a namespace.
+  ## What Kubernetes allows in a name (DNS subdomain) and a namespace: lower-case letters, digits,
+  ## `-` and `.`, and it starts and ends with a letter or a digit (so `.` and `..` are no name: they
+  ## would make the path point at the object's parent).
   if s.len == 0 or s.len > 253:
+    return false
+  if s[0] notin {'a'..'z', '0'..'9'} or s[^1] notin {'a'..'z', '0'..'9'}:
     return false
   for c in s:
     if c notin {'a'..'z', '0'..'9', '-', '.'}:

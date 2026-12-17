@@ -25,6 +25,13 @@ suite "paths":
     expect ValueError: discard objectPath(Pods, "", "web")
     expect ValueError: discard objectPath(Pods, "Dev", "web")
 
+  test "a name of dots, or one that starts or ends with a dash or a dot, is refused (the path would climb)":
+    for bad in [".", "..", "-a", "a-", ".a", "a."]:
+      expect ValueError: discard objectPath(Pods, "dev", bad)
+      expect ValueError: discard collectionPath(Pods, bad)
+    check objectPath(Pods, "dev", "a.b-c") == "/api/v1/namespaces/dev/pods/a.b-c"
+    check objectPath(Pods, "dev", "a") == "/api/v1/namespaces/dev/pods/a"
+
   test "list query is encoded":
     check listQuery(200, "", "", "") == "?limit=200"
     check listQuery(5, "a b+c", "app=x,tier in (a,b)", "") ==
