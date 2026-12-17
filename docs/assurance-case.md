@@ -46,7 +46,7 @@ A Nim library, linked into a program that talks to a Kubernetes API server. It h
 | Path traversal (CWE-22) | a name or namespace is an allowlist (lower-case letters, digits, `-`, `.`, starting and ending with a letter or digit), so `..` and `/` never reach a path; found and mended in 0.5.1 (`.` and `..` were accepted) | `tests/t_paths.nim` |
 | Injection into the request (CWE-93, CWE-74) | the same allowlist; query values are URL-encoded; the field manager is refused if it has a control character | `tests/t_paths.nim`, `tests/t_client.nim` |
 | Improper certificate validation (CWE-295) | the check cannot be switched off; `insecure-skip-tls-verify: true` is refused | `tests/t_tls.nim`, `tests/t_kubeconfig.nim` |
-| Cleartext transmission of a secret (CWE-319) | **not countered when the URL is `http`**: see "What is left" | |
+| Cleartext transmission of a secret (CWE-319) | **warned about, not refused, when the URL is `http`** and not on loopback: see "What is left" | `tests/t_config.nim` |
 | Insertion of a secret into a log or message (CWE-532) | errors name a key, a file and a line, never a value (a review rule, not a test) | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Use of a hard-coded credential (CWE-798) | none; tests make throw-away keys; secret scanning with push protection is on | `tests/make_certs.py` |
 | Unchecked return value, unhandled error (CWE-252) | every failure is an exception or an `Outcome` the caller must read; a list says `ok = false` when incomplete | `tests/t_client.nim` |
@@ -65,7 +65,7 @@ The tests also run under AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanit
 
 ## What is left (known weaknesses)
 
-1. **A token over `http`.** The package sends it when the URL is `http`; `devConfig` exists for that, a kubeconfig may name an `http` server. Whether a kubeconfig that has a token and an `http` server should be refused is a decision that has not been made.
+1. **A token over `http`.** The package sends it when the URL is `http`; `devConfig` exists for that, a kubeconfig may name an `http` server. It was decided (2026-12-17) to keep this and to warn: `newClient` writes a warning to stderr when the server is not on loopback. The warning is not a refusal: a program that ignores stderr still sends the token in clear text.
 2. **TLS is BearSSL's.** It is not fuzzed or audited here.
 3. **Single maintainer.** No second person reviews a change; the checks are the gate ([GOVERNANCE.md](../GOVERNANCE.md)).
 4. **Not run**: an independent security review; a fuzz run of hours (the weekly job of `.github/workflows/fuzz.yml` had not run yet when this was written); arm64.

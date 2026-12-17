@@ -15,7 +15,7 @@ What a program that uses this package may rely on, and what it may not. This is 
 
 ## What it does not promise
 
-- **The secrecy of a token over `http`.** With an `http://` `apiBase` (`devConfig` for `kubectl proxy`, or a kubeconfig whose server is `http://`) the Bearer token goes in clear text. Use `https` for any server that is not on the same machine.
+- **The secrecy of a token over `http`.** With an `http://` `apiBase` (`devConfig` for `kubectl proxy`, or a kubeconfig whose server is `http://`) the Bearer token goes in clear text. `newClient` writes a warning to stderr when the server is not on loopback (`cleartextTokenWarning`), and goes on. Use `https` for any server that is not on the same machine.
 - **A trustworthy CA file.** The package trusts the CA that it is given; a wrong or planted CA file is the caller's fault.
 - **Protection of the process.** A token or a key that the caller holds in memory or in a file is as safe as the process and the file permissions make it.
 - **The security of TLS itself.** That is BearSSL's and [bearssl_tls](https://github.com/zystem/nim-bearssl-tls)'s; it is not fuzzed here. A fault there is reported to that project ([SECURITY.md](../SECURITY.md)).

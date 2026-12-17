@@ -9,6 +9,7 @@ Fixed:
 - The kubeconfig reader ended the program with a stack overflow for a text of thousands of nested lines (`- - - ...`, or a mapping in a mapping). It now refuses lists and mappings nested more than 64 levels deep with a `YamlError` (and `KubeError` from `kubeconfigConfig`) that names the line. A kubeconfig has about six levels. Found by the fuzz target, 2026-12-16.
 
 Added:
+- `cleartextTokenWarning(cfg)`: a warning when a config sends a token to an `http` server that is not on this machine (the token crosses the network in clear text). `newClient` writes it to stderr and goes on; `http` stays possible, for `kubectl proxy` and tests, which are on loopback and get no warning.
 - `kubeconfigFromText(text, file, context = "")`: `kubeconfigConfig` for a text that is already read.
 - Fuzz targets for the YAML reader and for the whole of `kubeconfigFromText` (`fuzz/`, clang and libFuzzer with ASan and UBSan), a seed corpus, `fuzz/regress/` (inputs of faults that were found), `tools/fuzz.py` and `nimble fuzz`, which write JUnit XML. The reader of an HTTP answer moved out of `transport` into `kubeclient/httpread` (it reads from any source of bytes) with a fuzz target, `fuzz/fuzz_http.nim`, that checks that pieces of 1, 13 and 1000 bytes give the same result as all at once, and `tests/t_httpread.nim`. `.github/workflows/fuzz.yml` runs the targets in CI: 120 s per target on every pull request, 1 hour per target weekly; the log says how many hours really ran.
 

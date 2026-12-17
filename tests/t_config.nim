@@ -13,6 +13,14 @@ suite "config":
     delEnv("KUBERNETES_SERVICE_PORT")
     removeDir dir
 
+  test "a token over http to a remote server is warned about; loopback and https are not":
+    check cleartextTokenWarning(ClusterConfig(apiBase: "http://10.0.0.1:8080", token: "t")).startsWith("kubeclient: warning:")
+    check "clear text" in cleartextTokenWarning(ClusterConfig(apiBase: "http://api.example:8001", tokenFile: "/x"))
+    check cleartextTokenWarning(ClusterConfig(apiBase: "http://10.0.0.1:8080")) == ""          # no token
+    check cleartextTokenWarning(ClusterConfig(apiBase: "https://10.0.0.1:443", token: "t")) == ""
+    for local in ["http://127.0.0.1:8001", "http://localhost:8001", "http://[::1]:8001", "http://127.1.2.3:80"]:
+      check cleartextTokenWarning(ClusterConfig(apiBase: local, token: "t")) == ""
+
   test "in cluster":
     writeFile(dir / "token", "t")
     writeFile(dir / "ca.crt", "c")

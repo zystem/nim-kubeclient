@@ -40,6 +40,10 @@ type
 const DefaultPageSize* = 200
 
 proc newClient*(cfg: ClusterConfig): Client =
+  ## Writes one line to stderr when the config sends a token to a remote `http` server (see
+  ## `cleartextTokenWarning`); it still works, because `http` is the way to reach `kubectl proxy`.
+  let warning = cfg.cleartextTokenWarning()
+  if warning.len > 0: stderr.writeLine warning
   Client(apiBase: cfg.apiBase.strip(chars = {'/'}), send: newTypedTransport(cfg))
 
 proc newClient*(apiBase: string; send: TypedTransport): Client =
