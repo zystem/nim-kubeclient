@@ -1,0 +1,49 @@
+name: ClusterFuzzLite
+
+# The same fuzz targets as fuzz.yml, built by ClusterFuzzLite (.clusterfuzzlite/, tools/clusterfuzzlite.py) with the
+# sanitizers address and undefined. This is the form that the OpenSSF Scorecard check "Fuzzing" recognises; the
+# checks that matter for a merge are `fuzz (short)` and the weekly `fuzz (long)` of fuzz.yml, which also keep the
+# corpus and write JUnit XML. No corpus is stored here.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'fuzz/**'
+      - 'tools/clusterfuzzlite.py'
+      - '.clusterfuzzlite/**'
+      - '.github/workflows/cflite.yml'
+  schedule:
+    - cron: '23 5 * * 4'
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  fuzz:
+    name: ClusterFuzzLite (${{ matrix.sanitizer }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: cflite-${{ github.workflow }}-${{ matrix.sanitizer }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build the fuzzers
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: c++
+          sanitizer: ${{ matrix.sanitizer }}
+      - name: Run the fuzzers
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: ${{ github.event_name == 'pull_request' && 120 || 600 }}
+          mode: ${{ github.event_name == 'pull_request' && 'code-change' || 'batch' }}
+          sanitizer: ${{ matrix.sanitizer }}
+          output-sarif: false
