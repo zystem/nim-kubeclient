@@ -37,4 +37,6 @@ The tag is already pushed. Delete the tag and the failed release (if any), mend 
 
 ## Status
 
-Not run: the workflow has not run on GitHub (no tag has been made since it was written, 2026-12-17); `tools/test_release.py` tests the check and the build on a throw-away repository.
+Run on 2026-12-19: the workflow ran on GitHub once, for `v0.5.1` (run 50497035422, success): check, two builds with one SHA-256, attestation, `gh attestation verify`, release with three files. What was read afterwards is in [verifying-releases.md](verifying-releases.md). The tag was signed with an SSH key (`git -c gpg.format=ssh -c user.signingkey=<key>.pub tag -s`), because no GPG key was set up.
+
+Not run: a failed release (the "If it fails" steps), a release from another machine, `tools/release.py` against a real second release.
