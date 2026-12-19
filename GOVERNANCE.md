@@ -15,7 +15,7 @@ This is the complete list of members with access to sensitive resources. It is c
 
 - **Decisions** are made by the maintainer, in the open: in issues and pull requests, with the reasons in the commit message or in `docs/`.
 - **Contributions** come as pull requests and follow [CONTRIBUTING.md](CONTRIBUTING.md). Escalated permissions (write access, the right to make a release) go only to a person who has contributed accepted changes over time, whose identity is known to the owner, and who uses two-factor authentication; the list above says who has them.
-- **Review of changes**: every change to `main` is a pull request, and eight automatic checks must pass before it merges (tests on two Nim versions, the sanitizers, a short fuzz run, lint, coverage, and the sign-off of every commit). An approval by a second person is **not** required: there is one active author, so a required approval would stop every merge. The checks are the gate.
+- **Review of changes**: every change to `main` is a pull request, and ten automatic checks must pass before it merges (tests on two Nim versions, the sanitizers, a short fuzz run, lint, coverage, the sign-off of every commit, and CodeQL on the Python tools and the workflows). An approval by a second person is **not** required: there is one active author, so a required approval would stop every merge. The checks are the gate.
 - **Releases** are a tag made by the maintainer; see the [roadmap](docs/roadmap.md) for the release workflow that is planned.
 - **Security reports** go as in [SECURITY.md](SECURITY.md).
 
