@@ -25,7 +25,7 @@ nimble test
 | `nimble coverage` | the lines of `src/` that the tests run; it fails below 80 % (`tools/coverage.py`, gcc; the last run was 94.7 %) |
 | `nimble fuzz` | the fuzz targets of `fuzz/` for 60 seconds each; needs `clang` |
 
-The CI (`.github/workflows/fuzz.yml`) fuzzes 120 s per target on every pull request and push to `main`, and 1 hour per target every Monday; a crash input is kept as the artifact `fuzz-crashes`. `fuzz (short)` is a required check of `main`, like the other four.
+The same targets are also built by ClusterFuzzLite (`.github/workflows/cflite.yml`, `.clusterfuzzlite/`, `tools/clusterfuzzlite.py`) with the address and undefined sanitizers, 120 s on a pull request that touches `src/` or `fuzz/` and 600 s on Thursdays; it is not a required check, and it keeps no corpus. The CI (`.github/workflows/fuzz.yml`) fuzzes 120 s per target on every pull request and push to `main`, and 1 hour per target every Monday; a crash input is kept as the artifact `fuzz-crashes`. `fuzz (short)` is a required check of `main`, like the other four.
 
 A release is made as in [docs/releasing.md](docs/releasing.md); `python3 -I tools/test_release.py` tests its check and build.
 
