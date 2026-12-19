@@ -28,10 +28,10 @@ One, an SSH key (ed25519), used for `v0.5.1`:
 azystem@gmail.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8dc7MUvkun/14yTINPM/
 ```
 
-Its fingerprint is `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`. Whether GitHub has it as a signing key (the "Verified" mark on the tag) was not checked.
+Its fingerprint is `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`. GitHub has it as a signing key: its API reports the tag object `8f7201a` as `verified: true`, reason `valid` (read on 2026-12-19, `gh api repos/zystem/nim-kubeclient/git/tags/<sha>`).
 
 ## What was run
 
 Run on 2026-12-19 on `v0.5.1` (tag object 8f7201a, commit 6abba8a): the release workflow `release.yml` finished with success and made `nim-kubeclient-0.5.1.tar.gz` (94618 bytes), its `.sha256` and its `.intoto.jsonl`. `sha256sum -c` of the downloaded archive: OK. `gh attestation verify ... --repo zystem/nim-kubeclient`: exit code 0, with and without `--bundle`; with `--format json` the certificate names `https://github.com/zystem/nim-kubeclient/.github/workflows/release.yml@refs/tags/v0.5.1` and the commit 6abba8a. `git tag -v` with the allowed-signers file above: `Good "git" signature`.
 
-Not run: the text that `gh attestation verify` prints in a terminal (the exit code was read with the output going to a file, where it printed nothing, so the `✓ Verification succeeded!` line above is what the tool documents); a check on another machine than the maintainer's; the "Verified" mark on GitHub.
+Not run: the text that `gh attestation verify` prints in a terminal (the exit code was read with the output going to a file, where it printed nothing, so the `✓ Verification succeeded!` line above is what the tool documents); a check on another machine than the maintainer's; the "Verified" mark as it looks on the web page of the tag (the API value was read).
