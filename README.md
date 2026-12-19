@@ -105,8 +105,8 @@ Build with `--threads:on`; `-d:ssl` is not needed (TLS is BearSSL through `bears
 
 | Way | For | Note |
 |---|---|---|
-| `requires "https://github.com/zystem/nim-kubeclient#v0.3.0"` in your `.nimble` | a program that needs only what 0.3.0 has (a Pod's ServiceAccount, no kubeconfig, no `patch`) | a tag, never a branch; nimble warns "underspecified version" for it |
-| `requires "https://github.com/zystem/nim-kubeclient#<commit>"` | a kubeconfig (0.4.0) or `patch` and `apply` (0.5.0) before they are tagged | the full commit hash; the version is in `kubeclient.nimble` at that commit |
+| `requires "https://github.com/zystem/nim-kubeclient#v0.5.1"` in your `.nimble` | the current release: a ServiceAccount or a kubeconfig, `patch` and `apply` (`v0.3.0` is the last one before the kubeconfig) | a tag, never a branch; nimble warns "underspecified version" for it |
+| `requires "https://github.com/zystem/nim-kubeclient#<commit>"` | a change that is merged and not released yet | the full commit hash; the version is in `kubeclient.nimble` at that commit |
 | a clone of this repository and `--path:src` | development of this package, the tests, the examples | `nimble test` |
 
 It is not in the nimble package list: `nimble install kubeclient` by name does not work.
