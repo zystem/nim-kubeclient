@@ -1,8 +1,8 @@
 name: DCO
 
 # Every commit of a pull request carries a "Signed-off-by:" line (git commit -s): the Developer Certificate of Origin
-# in DCO.md. A bot's commit is exempt. `tools/dco.py` reads the commits; a required check of the ruleset `main`
-# once it has run on a pull request: its name must stay as it is.
+# in DCO.md. A bot's commit is exempt. The check is the shared workflow of zystem/ci, pinned by commit hash; it is a
+# required check of the ruleset `main` as "dco / Signed-off-by".
 on:
   pull_request:
 
@@ -11,16 +11,4 @@ permissions:
 
 jobs:
   dco:
-    name: dco
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 -I tools/test_dco.py
-      - run: python3 -I tools/dco.py "$BASE" "$HEAD"
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+    uses: zystem/ci/.github/workflows/dco.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1

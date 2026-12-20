@@ -2,7 +2,7 @@
 
 How the maintainer makes a release. This is a how-to page; how a user checks one is in [verifying-releases.md](verifying-releases.md).
 
-A release is a tag `vX.Y.Z` on a commit of `main`. The package is a library that nimble takes from git, so the release is **the signed tag and nothing else**: no archive, no checksum file, no attached binary, no workflow.
+A release is a tag `vX.Y.Z` on a commit of `main`. The package is a library that nimble takes from git, so the release is **the signed tag and nothing else**: no archive, no checksum file, no attached binary. The workflow `release.yml` (the shared `release-library.yml` of [zystem/ci](https://github.com/zystem/ci), pinned by commit hash) checks the pushed tag again and makes the GitHub release page with the notes and no files.
 
 ## Steps
 
@@ -22,7 +22,7 @@ A release is a tag `vX.Y.Z` on a commit of `main`. The package is a library that
    git push origin vX.Y.Z
    ```
    `check` stops when the tree is not clean, HEAD is not the tag, the nimble version or the CHANGELOG disagree with the tag, or the commit is not on `origin/main`. `verify` stops when the signature is not by a key of `allowed_signers`. If either stops, `git tag -d vX.Y.Z`, mend, and tag again before the push.
-5. **Look at the tag on GitHub**: it shows "Verified". A release page with the CHANGELOG section as notes is optional (`gh release create vX.Y.Z --verify-tag --notes-file <file>`, with no files attached).
+5. **Look at the release on GitHub**: the tag shows "Verified", and `release.yml` made the release page with the section of `CHANGELOG.md` as its notes (it fails when the tag is not annotated, not signed by a key of `allowed_signers`, or not on `main`).
 
 ## If it fails
 
@@ -30,4 +30,4 @@ The tag is already pushed. Delete the tag, mend the cause in a pull request, and
 
 ## Status
 
-`v0.5.1` was made with an earlier workflow (2026-12-19, run 50497035422, success). The workflow was removed on 2026-12-20, and `tools/release.py` lost its `same`, `build` and `bundle` commands. Not run: a release made by these steps (the next one is the first); a tag signed by a second maintainer.
+`v0.5.1` was made with an earlier workflow of this repository (2026-12-19, run 50497035422, success). That workflow was removed on 2026-12-20, and `tools/release.py` lost its `same`, `build` and `bundle` commands. The new `release.yml` calls `zystem/ci` `release-library.yml` (v0.1.1); it was proved by that repository's own releases (v0.1.0 and v0.1.1), and **not run here**: the next release of nim-kubeclient is the first. Not run either: a tag signed by a second maintainer.
