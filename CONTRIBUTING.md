@@ -27,7 +27,7 @@ nimble test
 
 The same targets are also built by ClusterFuzzLite (`.github/workflows/cflite.yml`, `.clusterfuzzlite/`, `tools/clusterfuzzlite.py`) with the address and undefined sanitizers, 120 s on a pull request that touches `src/` or `fuzz/` and 600 s on Thursdays; it is not a required check, and it keeps no corpus. The CI (`.github/workflows/fuzz.yml`) fuzzes 120 s per target on every pull request and push to `main`, and 1 hour per target every Monday; a crash input is kept as the artifact `fuzz-crashes`. `fuzz (short)` is a required check of `main`, like the other four.
 
-A release is made as in [docs/releasing.md](docs/releasing.md); `python3 -I tools/test_release.py` tests its check and build.
+A release is made as in [docs/releasing.md](docs/releasing.md); `python3 -I tools/test_release.py` tests its check and the check of the tag's signature.
 
 A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them on every pull request and all ten required checks must be green (`test` on two Nim versions, `sanitizers` twice, `fuzz (short)`, `static analysis (nim check)`, `coverage`, `dco`, `CodeQL` for Python and for the workflows) before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads`.
 

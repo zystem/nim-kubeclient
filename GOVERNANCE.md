@@ -17,7 +17,7 @@ This is the complete list of members with access to sensitive resources. It is c
 - **Decisions** are made by the maintainer, in the open: in issues and pull requests, with the reasons in the commit message or in `docs/`.
 - **Contributions** come as pull requests and follow [CONTRIBUTING.md](CONTRIBUTING.md). Escalated permissions (write access, the right to make a release) go only to a person who has contributed accepted changes over time, whose identity is known to the owner, and who uses two-factor authentication; the list above says who has them.
 - **Review of changes**: every change to `main` is a pull request, and ten automatic checks must pass before it merges (tests on two Nim versions, the sanitizers, a short fuzz run, lint, coverage, the sign-off of every commit, and CodeQL on the Python tools and the workflows). An approval by a second person is **not** required: there is one active author, so a required approval would stop every merge. The checks are the gate.
-- **Releases** are a tag made by the maintainer; see the [roadmap](docs/roadmap.md) for the release workflow that is planned.
+- **Releases** are a tag signed with the maintainer's SSH key and nothing else ([docs/releasing.md](docs/releasing.md), [docs/verifying-releases.md](docs/verifying-releases.md)).
 - **Security reports** go as in [SECURITY.md](SECURITY.md).
 
 ## If one maintainer cannot go on
@@ -28,7 +28,7 @@ The project must be able to close issues, accept changes and release a version w
 |---|---|---|
 | create and close issues, label and answer | write access | either |
 | review and merge a pull request | write access; the ten checks pass (the ruleset on `main`) | either |
-| make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); the workflow `release.yml` builds the archive and signs it with its own identity (no secret of a person) | either; the tag is signed with the key of whoever makes it, and that key is added to [docs/verifying-releases.md](docs/verifying-releases.md) |
+| make a release | write access to push a tag; the steps in [docs/releasing.md](docs/releasing.md); a release is only the signed tag, so no secret of a person is needed | either; the tag is signed with the key of whoever makes it, and that key is added to [docs/verifying-releases.md](docs/verifying-releases.md) |
 | update the dependencies | Renovate opens the pull requests; merge them | either |
 | change the settings of the repository, the rulesets, the security settings, give or take access, edit the badge entry | admin | the owner only (a personal repository has no role between write and owner) |
 | read private vulnerability reports | admin or security manager | the owner only; see [SECURITY.md](SECURITY.md) |

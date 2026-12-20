@@ -27,7 +27,7 @@ Threshold: a finding of any of them, of any severity, is fixed before the change
 ## Secrets and credentials
 
 - No secret is in the repository: GitHub secret scanning and push protection are on; the tests make their own throw-away keys (`tests/make_certs.py`).
-- The CI uses no long-lived secret. The release workflow uses the short-lived token of the run and the identity of the workflow for the attestation. A new secret in the CI needs a reason in the pull request and is limited to the job that needs it.
+- The CI uses no long-lived secret. There is no release workflow: a release is a signed tag. A new secret in the CI needs a reason in the pull request and is limited to the job that needs it.
 - The package itself holds the token, key and CA of its caller only in memory and reads the token file again for every request; it writes no secret to a log or an error message ([security-requirements.md](security-requirements.md)).
 - The maintainer's own keys (the key that signs a tag, the account) are the maintainer's: two-factor authentication on the account, a passphrase on the signing key, and the key is replaced and its old public key marked as retired in [verifying-releases.md](verifying-releases.md) when it may have been seen.
 - Rotation: a secret that may have been seen is replaced at once and the places that held it are read for its use; a CI secret, if one ever exists, is replaced at least once a year.
