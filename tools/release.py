@@ -3,22 +3,15 @@
 
 usage: release.py check TAG [--main]   the tag, kubeclient.nimble and CHANGELOG.md agree; the tree is clean;
                                        HEAD is the tag's commit; with --main, HEAD is on origin/main
-       release.py same TAG             build the source archive twice: the two files must be identical
-       release.py build TAG OUTDIR     write OUTDIR/nim-kubeclient-X.Y.Z.tar.gz, its .sha256 and notes.md
-       release.py bundle ARCHIVE BUNDLE  copy the attestation BUNDLE next to ARCHIVE as ARCHIVE.intoto.jsonl
+       release.py verify TAG           the tag is signed by a key of docs/allowed_signers (`git tag -v`)
 
-A release is the source archive of the tag (`git archive`, gzip with no timestamp), because the
-package is a library that nimble takes from git: there is no binary. The archive is a function of the
-commit alone, so the same tag gives the same SHA-256 on any machine that has the same zlib. Nothing
-runs through a shell; git gets an argument list.
+A release is a tag signed with the maintainer's SSH key and nothing else: the package is a library
+that nimble takes from git, so there is no file to build, sign or attach. Nothing runs through a
+shell; git gets an argument list.
 """
-import gzip
-import hashlib
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,27 +73,16 @@ def check(tag, root=ROOT, on_main=False):
         git("merge-base", "--is-ancestor", head, "origin/main", root=root)
 
 
-def build(tag, out, root=ROOT):
-    version = version_of(tag)
-    base = "%s-%s" % (NAME, version)
-    tar = git("archive", "--format=tar", "--prefix=%s/" % base, tag, root=root, binary=True)
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    archive = out / (base + ".tar.gz")
-    archive.write_bytes(gzip.compress(tar, compresslevel=9, mtime=0))
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    (out / (base + ".tar.gz.sha256")).write_text("%s  %s\n" % (digest, archive.name))
-    (out / "notes.md").write_text(changelog_section(root, version))
-    return archive, digest
-
-
-def same(tag, root=ROOT):
-    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-        _, d1 = build(tag, a, root)
-        _, d2 = build(tag, b, root)
-    if d1 != d2:
-        raise ReleaseError("two builds of %s differ: %s and %s" % (tag, d1, d2))
-    return d1
+def verify(tag, root=ROOT, signers=None):
+    """`git tag -v` with the allowed signers of the repository; returns what git prints."""
+    signers = Path(signers) if signers else root / "docs" / "allowed_signers"
+    if not signers.is_file():
+        raise ReleaseError("no file of allowed signers: %s" % signers)
+    done = subprocess.run(["git", "-C", str(root), "-c", "gpg.ssh.allowedSignersFile=" + str(signers),
+                           "tag", "-v", "--", tag], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise ReleaseError("the signature of %s is not good: %s" % (tag, (done.stderr + done.stdout).strip()))
+    return (done.stderr + done.stdout).strip()
 
 
 def main(argv):
@@ -108,15 +90,8 @@ def main(argv):
         if len(argv) >= 3 and argv[1] == "check":
             check(argv[2], on_main="--main" in argv)
             print("ok: %s matches kubeclient.nimble and CHANGELOG.md, the tree is clean" % argv[2])
-        elif len(argv) == 3 and argv[1] == "same":
-            print("two builds are identical: sha256 %s" % same(argv[2]))
-        elif len(argv) == 4 and argv[1] == "build":
-            archive, digest = build(argv[2], argv[3])
-            print("%s sha256 %s" % (archive, digest))
-        elif len(argv) == 4 and argv[1] == "bundle":
-            dst = Path(argv[2] + ".intoto.jsonl")
-            shutil.copyfile(argv[3], dst)
-            print(dst)
+        elif len(argv) == 3 and argv[1] == "verify":
+            print(verify(argv[2]))
         else:
             print(__doc__, file=sys.stderr)
             return 2

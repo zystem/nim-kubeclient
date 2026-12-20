@@ -4,7 +4,7 @@ What the project intends to do and not do in the next year. It is the plan of on
 
 ## Intends to do
 
-1. **Releases that can be checked**: a release workflow that builds from a clean tree, a signed tag, and a signed provenance of the files (GitHub artifact attestations), with the way to verify it written in the docs; tags `v0.4.0`, `v0.5.0` and `v0.5.1` are not made yet.
+1. **Releases**: a signed tag only, checked by `tools/release.py check` and `verify` (done on 2026-12-20; the next release is the first made so); tags `v0.4.0`, `v0.5.0` and `v0.5.1` are not made yet.
 2. **Take `bearssl_tls` by its name** from the nimble registry (the package is in the list since 2026-12-15) instead of a commit, after the programs that share the pin (nimgrpc, CiNim) can move together.
 3. **More faults found early**: longer fuzz runs (hours, weekly in CI), a measured statement coverage of the tests, and a regression test for every fixed fault.
 4. **Real clusters**: more runs on real servers (TLS 1.2, a client certificate on a server that asks for one, `patch` of custom resources and lists), recorded in [status.md](status.md) with the date.

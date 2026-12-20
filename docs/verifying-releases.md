@@ -1,24 +1,17 @@
 # Verifying a release
 
-How to check that a release of nim-kubeclient is what the repository built. This is a how-to page for a user; the maintainer's side is [releasing.md](releasing.md).
+How to check that a release of nim-kubeclient was made by the maintainer. This is a how-to page for a user; the maintainer's side is [releasing.md](releasing.md).
 
-You need the archive `nim-kubeclient-X.Y.Z.tar.gz` and its `.sha256` from the release page, and `gh` (GitHub's command-line tool, version 2.49 or newer).
+A release is a **tag `vX.Y.Z` signed with the maintainer's SSH key**, and nothing else: the package is a library that nimble takes from git, so there is no archive, no checksum file and no binary to attach. (`v0.5.1` was made differently: its release page has an archive, a checksum and a signed provenance; see "What was run". Releases from the next one on are only the tag.)
 
-1. **The checksum**:
+1. **Get the tag and check it against the file of allowed signers** (it holds the key listed below, [allowed_signers](allowed_signers)):
    ```bash
-   sha256sum -c nim-kubeclient-X.Y.Z.tar.gz.sha256
-   ```
-   It should print `nim-kubeclient-X.Y.Z.tar.gz: OK`.
-2. **The provenance** (the signed statement that this repository's release workflow built the file):
-   ```bash
-   gh attestation verify nim-kubeclient-X.Y.Z.tar.gz --repo zystem/nim-kubeclient
-   ```
-   In a terminal it prints the checks it made and ends with `✓ Verification succeeded!` (not seen here: see "What was run"); it names the workflow `.github/workflows/release.yml` and the tag. Without network, use the bundle from the release: add `--bundle nim-kubeclient-X.Y.Z.tar.gz.intoto.jsonl`.
-3. **The tag's signature**, if you want to check who made the tag. Put the key from the list below into a file of allowed signers (`echo 'azystem@gmail.com ssh-ed25519 AAAA...' > allowed_signers`) and:
-   ```bash
-   git -c gpg.ssh.allowedSignersFile=allowed_signers tag -v vX.Y.Z
+   git clone https://github.com/zystem/nim-kubeclient && cd nim-kubeclient
+   git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v vX.Y.Z
    ```
    It should print `Good "git" signature for azystem@gmail.com with ED25519 key SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`.
+2. **Compare the fingerprint** with the one on the maintainer's GitHub profile (Settings → SSH and GPG keys, as a signing key): the file in the repository is only as trustworthy as the repository. GitHub also shows the tag as "Verified".
+3. **Take the source by the tag** in your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#vX.Y.Z"` (a tag, never a branch).
 
 ## The maintainer's tag-signing keys
 
@@ -32,6 +25,8 @@ Its fingerprint is `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`. GitHub 
 
 ## What was run
 
-Run on 2026-12-19 on `v0.5.1` (tag object 8f7201a, commit 6abba8a): the release workflow `release.yml` finished with success and made `nim-kubeclient-0.5.1.tar.gz` (94618 bytes), its `.sha256` and its `.intoto.jsonl`. `sha256sum -c` of the downloaded archive: OK. `gh attestation verify ... --repo zystem/nim-kubeclient`: exit code 0, with and without `--bundle`; with `--format json` the certificate names `https://github.com/zystem/nim-kubeclient/.github/workflows/release.yml@refs/tags/v0.5.1` and the commit 6abba8a. `git tag -v` with the allowed-signers file above: `Good "git" signature`.
+Run on 2026-12-19 on `v0.5.1` (tag object 8f7201a, commit 6abba8a): `git tag -v` with the allowed-signers file printed `Good "git" signature`; GitHub's API reports the tag object as `verified: true`, reason `valid`. On 2026-12-20 `python3 -I tools/release.py verify v0.5.1` printed the same line.
 
-Not run: the text that `gh attestation verify` prints in a terminal (the exit code was read with the output going to a file, where it printed nothing, so the `✓ Verification succeeded!` line above is what the tool documents); a check on another machine than the maintainer's; the "Verified" mark as it looks on the web page of the tag (the API value was read).
+`v0.5.1` also has `nim-kubeclient-0.5.1.tar.gz`, its `.sha256` and its `.intoto.jsonl` on the release page (made by a workflow that has since been removed): `sha256sum -c` OK and `gh attestation verify ... --repo zystem/nim-kubeclient` exit code 0 were checked on 2026-12-19. These files are not made for later releases.
+
+Not run: a check on another machine than the maintainer's; a release made only as a tag.

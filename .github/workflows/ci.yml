@@ -27,8 +27,9 @@ jobs:
     name: test (Nim ${{ matrix.nim }})
     container: ${{ matrix.image }}
     steps:
-      # openssl is the command that tests/make_certs.py runs to make the certificates of t_tls; the library does not use OpenSSL
-      - run: apk add --no-cache gcc musl-dev git python3 openssl
+      # openssl is the command that tests/make_certs.py runs to make the certificates of t_tls; the library does not use OpenSSL.
+      # openssh-keygen makes the throw-away keys that tools/test_release.py signs tags with
+      - run: apk add --no-cache gcc musl-dev git python3 openssl openssh-keygen
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

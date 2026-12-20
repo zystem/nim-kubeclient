@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/release.py on a throw-away git repository."""
-import gzip
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,20 +66,35 @@ class Release(unittest.TestCase):
             release.check("v1.2.3", d)
         self.assertIn("HEAD is", str(e.exception))
 
-    def test_build_is_a_function_of_the_commit(self):
+    def signed_repo(self):
         d = make_repo()
-        self.assertEqual(release.same("v1.2.3", d), release.same("v1.2.3", d))
-        with tempfile.TemporaryDirectory() as out:
-            archive, digest = release.build("v1.2.3", out, d)
-            with tarfile.open(archive) as t:
-                self.assertEqual(sorted(m.name for m in t.getmembers() if m.isfile()),
-                                 ["nim-kubeclient-1.2.3/CHANGELOG.md", "nim-kubeclient-1.2.3/kubeclient.nimble",
-                                  "nim-kubeclient-1.2.3/src/a.nim"])
-            with gzip.GzipFile(archive) as g:
-                g.read()
-                self.assertEqual(g.mtime, 0)
-            self.assertIn(digest, (Path(out) / "nim-kubeclient-1.2.3.tar.gz.sha256").read_text())
-            self.assertEqual((Path(out) / "notes.md").read_text(), "Added:\n- a thing\n")
+        keys = Path(tempfile.mkdtemp())
+        key = keys / "key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)], check=True)
+        pub = Path(str(key) + ".pub").read_text().split()
+        signers = keys / "signers"
+        signers.write_text("t@example.invalid %s %s\n" % (pub[0], pub[1]))
+        run(d, "-c", "gpg.format=ssh", "-c", "user.signingkey=" + str(key) + ".pub", "tag", "-s", "-m", "v", "v1.2.3-signed")
+        return d, signers
+
+    def test_verify_accepts_a_signed_tag(self):
+        d, signers = self.signed_repo()
+        self.assertIn("Good", release.verify("v1.2.3-signed", d, signers))
+
+    def test_verify_refuses_an_unsigned_tag(self):
+        d, signers = self.signed_repo()
+        run(d, "tag", "-a", "-m", "v", "v1.2.3-plain")
+        with self.assertRaises(release.ReleaseError):
+            release.verify("v1.2.3-plain", d, signers)
+
+    def test_verify_refuses_a_key_that_is_not_allowed(self):
+        d, signers = self.signed_repo()
+        other = signers.parent / "other"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "o", "-f", str(other)], check=True)
+        pub = Path(str(other) + ".pub").read_text().split()
+        signers.write_text("t@example.invalid %s %s\n" % (pub[0], pub[1]))
+        with self.assertRaises(release.ReleaseError):
+            release.verify("v1.2.3-signed", d, signers)
 
 
 if __name__ == "__main__":
