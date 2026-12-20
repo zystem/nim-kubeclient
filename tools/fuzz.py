@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds and runs the fuzz targets of fuzz/ (clang and libFuzzer), and writes JUnit XML.
 
-usage: fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE
+usage: fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--cache DIR]
 
 The same four flags in every repository (the one entry point that a runner calls: GitHub on a pull
 request, Buildbot, later CiNim). N seconds are divided among the targets (fuzz/fuzz_<name>.nim).
@@ -13,7 +13,10 @@ For each target, in this order:
   4. fuzzes for its share of the seconds, starting from CORPUS/<name>/; a crash is written to
      CRASHES/<name>/;
   5. merges the corpus (libFuzzer -merge=1) so that it does not grow without end.
-CORPUS outlives the run. Nothing else is kept outside the given folders (the build is in a temporary
+CORPUS outlives the run. With --cache DIR (it outlives the run but may be wiped at any time) the nimble
+packages (DIR/nimble) and the Nim compiler's C cache (DIR/nimcache) go there and nowhere else, so that the
+next run does not fetch and compile everything again; without it they are in the default places
+(~/.nimble) and in the temporary folder. Nothing else is kept outside the given folders (the build is in a temporary
 folder), nothing uses the network while it fuzzes (the packages of kubeclient.nimble are fetched first
 with `nimble install --depsOnly -y`), no secret is read. Nothing runs through a shell.
 
@@ -94,16 +97,29 @@ def mmap_rnd_bits():
     return not ok, str(value)
 
 
-def install_dependencies():
+def nimble_dir(cache):
+    return ["--nimbleDir:" + str(cache / "nimble")] if cache else []
+
+
+def nim_packages(cache):
+    """The packages that nimble put in the cache are given to the compiler by their folder."""
+    return ["--nimblePath:" + str(cache / "nimble" / "pkgs2")] if cache else []
+
+
+def install_dependencies(cache=None):
     """The packages of kubeclient.nimble, fetched before any fuzzing starts (the runner has no step for it)."""
-    done = subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT, capture_output=True, text=True)
+    if cache:
+        (cache / "nimble").mkdir(parents=True, exist_ok=True)
+    done = subprocess.run(["nimble", "install", "--depsOnly", "-y"] + nimble_dir(cache), cwd=ROOT,
+                          capture_output=True, text=True)
     return done.returncode, (done.stdout + done.stderr)[-3000:]
 
 
-def build(name, work):
+def build(name, work, cache=None):
+    nimcache = (cache / "nimcache" if cache else work / "nimcache") / name
     cmd = ["nim", "c", "--cc:clang", "--noMain:on", "--mm:orc", "--threads:on", "-d:useMalloc", "-d:release",
            "-d:noSignalHandler", "--debugger:native", "--path:" + str(ROOT / "src"),
-           "--nimcache:" + str(work / "nimcache" / name), "--hints:off", "--verbosity:0",
+           "--nimcache:" + str(nimcache), "--hints:off", "--verbosity:0"] + nim_packages(cache) + [
            "--passC:-fsanitize=fuzzer-no-link," + SANITIZE + " -fno-sanitize-recover=undefined",
            "--passL:-fsanitize=fuzzer," + SANITIZE,
            "--out:" + str(work / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
@@ -154,11 +170,11 @@ def merge(binary, corpus, work):
     return 0, "%d file(s) kept" % len(kept)
 
 
-def run_target(name, seconds, corpus_dir, crashes_dir, work):
+def run_target(name, seconds, corpus_dir, crashes_dir, work, cache=None):
     """One target: returns a dict with the verdict and the properties."""
     r = {"name": name, "requested": seconds, "measured": 0.0, "execs": 0, "corpus_files": 0,
          "kind": None, "text": ""}
-    code, text = build(name, work)
+    code, text = build(name, work, cache)
     if code != 0:
         r.update(kind="error", text="build failed:\n" + text)
         return r
@@ -213,6 +229,8 @@ def main(argv):
     ap.add_argument("--corpus", type=Path, required=True, help="folder that outlives the run: <DIR>/<target>/")
     ap.add_argument("--crashes", type=Path, required=True, help="folder for the failing inputs: <DIR>/<target>/")
     ap.add_argument("--junit", type=Path, required=True, help="the JUnit XML file to write")
+    ap.add_argument("--cache", type=Path, default=None,
+                    help="folder for the fetched packages and the compiler cache; may be wiped at any time")
     args = ap.parse_args(argv[1:])
     names = targets()
     if not names:
@@ -227,7 +245,7 @@ def main(argv):
         return 1
     if rnd_bits.startswith("unreadable"):
         print("vm.mmap_rnd_bits could not be read (not root): not checked", file=sys.stderr)
-    code, text = install_dependencies()
+    code, text = install_dependencies(args.cache)
     if code != 0:
         print("nimble install --depsOnly failed:\n" + text, file=sys.stderr)
         return 1
@@ -238,7 +256,7 @@ def main(argv):
         for name, seconds in zip(names, split_seconds(args.seconds, len(names))):
             work = Path(tmp) / name
             work.mkdir()
-            r = run_target(name, seconds, args.corpus, args.crashes, work)
+            r = run_target(name, seconds, args.corpus, args.crashes, work, args.cache)
             results.append(r)
             print("%-12s %-8s requested %5d s  measured %7.1f s  execs %10d  corpus %5d" % (
                 name, r["kind"] or "ok", r["requested"], r["measured"], r["execs"], r["corpus_files"]))
