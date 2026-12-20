@@ -14,7 +14,8 @@ For each target, in this order:
      CRASHES/<name>/;
   5. merges the corpus (libFuzzer -merge=1) so that it does not grow without end.
 CORPUS outlives the run. Nothing else is kept outside the given folders (the build is in a temporary
-folder), nothing uses the network, no secret is read. Nothing runs through a shell.
+folder), nothing uses the network while it fuzzes (the packages of kubeclient.nimble are fetched first
+with `nimble install --depsOnly -y`), no secret is read. Nothing runs through a shell.
 
 The JUnit file has one test case for each target, with the properties seconds_requested,
 seconds_measured (the time the fuzzer really ran, measured here), execs and corpus_files. A crash or a
@@ -91,6 +92,12 @@ def mmap_rnd_bits():
     if not ok:
         print(message, file=sys.stderr)
     return not ok, str(value)
+
+
+def install_dependencies():
+    """The packages of kubeclient.nimble, fetched before any fuzzing starts (the runner has no step for it)."""
+    done = subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT, capture_output=True, text=True)
+    return done.returncode, (done.stdout + done.stderr)[-3000:]
 
 
 def build(name, work):
@@ -220,6 +227,10 @@ def main(argv):
         return 1
     if rnd_bits.startswith("unreadable"):
         print("vm.mmap_rnd_bits could not be read (not root): not checked", file=sys.stderr)
+    code, text = install_dependencies()
+    if code != 0:
+        print("nimble install --depsOnly failed:\n" + text, file=sys.stderr)
+        return 1
     args.corpus.mkdir(parents=True, exist_ok=True)
     args.crashes.mkdir(parents=True, exist_ok=True)
     results = []
