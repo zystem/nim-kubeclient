@@ -1,29 +1,45 @@
 #!/usr/bin/env python3
 """Builds and runs the fuzz targets of fuzz/ (clang and libFuzzer), and writes JUnit XML.
 
-usage: fuzz.py build
-       fuzz.py run [--seconds N]     build first; N seconds of fuzzing for each target (default 60)
+usage: fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE
 
-For each target (fuzz/fuzz_<name>.nim) `run` does two things, in this order:
-  1. replays every file of fuzz/regress/<name>/ (what a fault once was) and of fuzz/corpus/<name>/:
-     no fuzzing, a failure here is a fault that came back;
-  2. fuzzes for N seconds, starting from the corpus; a crash is kept in build/fuzz/crashes/ and the
-     new corpus in build/fuzz/corpus/<name>/ (a CI job keeps both as artifacts).
-The verdict is build/fuzz-results/fuzz.xml (one test case for each target and step) and the exit
-code. Nothing runs through a shell; the compiler and the targets get an argument list.
+The same four flags in every repository (the one entry point that a runner calls: GitHub on a pull
+request, Buildbot, later CiNim). N seconds are divided among the targets (fuzz/fuzz_<name>.nim).
+For each target, in this order:
+  1. builds it (clang, libFuzzer, AddressSanitizer, UndefinedBehaviorSanitizer) in a temporary folder;
+  2. replays every file of fuzz/regress/<name>/, of fuzz/corpus/<name>/ and of CRASHES/<name>/ (the
+     crashes that an earlier run saved), without fuzzing: a failure here is a fault that came back;
+  3. when CORPUS/<name>/ is empty, copies fuzz/corpus/<name>/ into it (the seed);
+  4. fuzzes for its share of the seconds, starting from CORPUS/<name>/; a crash is written to
+     CRASHES/<name>/;
+  5. merges the corpus (libFuzzer -merge=1) so that it does not grow without end.
+CORPUS outlives the run. Nothing else is kept outside the given folders (the build is in a temporary
+folder), nothing uses the network while it fuzzes (the packages of kubeclient.nimble are fetched first
+with `nimble install --depsOnly -y`), no secret is read. Nothing runs through a shell.
+
+The JUnit file has one test case for each target, with the properties seconds_requested,
+seconds_measured (the time the fuzzer really ran, measured here), execs and corpus_files. A crash or a
+failed replay is a failure; a target that did not build or did not run is an error. Exit code 0 only
+when no target failed and each one measured at least 90 % of its seconds.
+vm.mmap_rnd_bits above 28 stops the run before the build (see tools/check_mmap_rnd.py); a value that
+cannot be read (not root) is written to stderr and into the property mmap_rnd_bits, and the run goes on.
 """
+import argparse
+import importlib.util
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FUZZ = ROOT / "fuzz"
-OUT = ROOT / "build" / "fuzz"
-RESULTS = ROOT / "build" / "fuzz-results"
 SANITIZE = "address,undefined"
+MIN_SHARE = 0.9
 ENV = dict(os.environ,
            ASAN_OPTIONS="detect_leaks=1:strict_string_checks=1:halt_on_error=1",
            UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1")
@@ -33,104 +49,205 @@ def targets():
     return sorted(p.stem[len("fuzz_"):] for p in FUZZ.glob("fuzz_*.nim"))
 
 
-def build(name):
-    OUT.mkdir(parents=True, exist_ok=True)
-    cmd = ["nim", "c", "--cc:clang", "--noMain:on", "--mm:orc", "--threads:on", "-d:useMalloc", "-d:release",
-           "-d:noSignalHandler", "--debugger:native", "--path:" + str(ROOT / "src"),
-           "--nimcache:" + str(OUT / "nimcache" / name), "--hints:off", "--verbosity:0",
-           "--passC:-fsanitize=fuzzer-no-link," + SANITIZE + " -fno-sanitize-recover=undefined",
-           "--passL:-fsanitize=fuzzer," + SANITIZE,
-           "--out:" + str(OUT / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
-    done = subprocess.run(cmd, capture_output=True, text=True)
-    return done.returncode, done.stdout + done.stderr
+def split_seconds(total, count):
+    """The seconds of each of `count` targets; the sum is `total` (the first ones get the remainder)."""
+    base, extra = divmod(total, count)
+    return [base + (1 if i < extra else 0) for i in range(count)]
+
+
+def parse_execs(text):
+    """The number of runs in the last `Done N runs in S second(s)` line of libFuzzer; 0 when there is none."""
+    found = re.findall(r"^Done (\d+) runs in \d+ second", text, re.M)
+    return int(found[-1]) if found else 0
 
 
 def files_of(*dirs):
     return sorted(str(f) for d in dirs if d.is_dir() for f in d.iterdir() if f.is_file())
 
 
-def replay(name):
-    inputs = files_of(FUZZ / "regress" / name, FUZZ / "corpus" / name)
-    done = subprocess.run([str(OUT / ("fuzz_" + name)), "-runs=1"] + inputs, capture_output=True, text=True, env=ENV)
-    return done.returncode, "%d input(s)\n" % len(inputs) + (done.stdout + done.stderr)[-3000:]
-
-
-def fuzz(name, seconds):
-    corpus = OUT / "corpus" / name
-    crashes = OUT / "crashes"
+def seed(corpus, repo_seed):
+    """Copies the repository's seed corpus into an empty `corpus`; returns how many files were copied."""
     corpus.mkdir(parents=True, exist_ok=True)
-    crashes.mkdir(parents=True, exist_ok=True)
-    cmd = [str(OUT / ("fuzz_" + name)), "-max_total_time=%d" % seconds, "-max_len=65536",
-           "-artifact_prefix=%s/%s-" % (crashes, name)]
+    if any(corpus.iterdir()):
+        return 0
+    n = 0
+    if repo_seed.is_dir():
+        for f in repo_seed.iterdir():
+            if f.is_file():
+                shutil.copy2(f, corpus / f.name)
+                n += 1
+    return n
+
+
+def mmap_rnd_bits():
+    """(stop, text): stop is True when the value is above 28; text goes into the property."""
+    spec = importlib.util.spec_from_file_location("check_mmap_rnd", ROOT / "tools" / "check_mmap_rnd.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        value = int(Path(mod.PATH).read_text().strip())
+    except (OSError, ValueError) as e:
+        return False, "unreadable (%s)" % e.__class__.__name__
+    ok, message = mod.check()
+    if not ok:
+        print(message, file=sys.stderr)
+    return not ok, str(value)
+
+
+def install_dependencies():
+    """The packages of kubeclient.nimble, fetched before any fuzzing starts (the runner has no step for it)."""
+    done = subprocess.run(["nimble", "install", "--depsOnly", "-y"], cwd=ROOT, capture_output=True, text=True)
+    return done.returncode, (done.stdout + done.stderr)[-3000:]
+
+
+def build(name, work):
+    cmd = ["nim", "c", "--cc:clang", "--noMain:on", "--mm:orc", "--threads:on", "-d:useMalloc", "-d:release",
+           "-d:noSignalHandler", "--debugger:native", "--path:" + str(ROOT / "src"),
+           "--nimcache:" + str(work / "nimcache" / name), "--hints:off", "--verbosity:0",
+           "--passC:-fsanitize=fuzzer-no-link," + SANITIZE + " -fno-sanitize-recover=undefined",
+           "--passL:-fsanitize=fuzzer," + SANITIZE,
+           "--out:" + str(work / ("fuzz_" + name)), str(FUZZ / ("fuzz_" + name + ".nim"))]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    return done.returncode, (done.stdout + done.stderr)[-3000:]
+
+
+def replay(binary, name, crashes):
+    inputs = files_of(FUZZ / "regress" / name, FUZZ / "corpus" / name, crashes)
+    if not inputs:
+        return 0, "0 input(s)"
+    done = subprocess.run([str(binary), "-runs=1"] + inputs, capture_output=True, text=True, env=ENV)
+    return done.returncode, "%d input(s)\n%s" % (len(inputs), (done.stdout + done.stderr)[-3000:])
+
+
+def dictionary(name):
     # a dictionary of the target's own (fuzz/<name>.dict); the kubeconfig target uses the YAML one
     for d in (name, "yaml" if name == "kubeconfig" else name):
         if (FUZZ / (d + ".dict")).is_file():
-            cmd.append("-dict=" + str(FUZZ / (d + ".dict")))
-            break
-    # the new corpus first (where libFuzzer writes), then the committed seeds (read only)
-    cmd += [str(corpus), str(FUZZ / "corpus" / name)]
+            return ["-dict=" + str(FUZZ / (d + ".dict"))]
+    return []
+
+
+def fuzz(binary, name, seconds, corpus, crashes):
+    cmd = [str(binary), "-max_total_time=%d" % seconds, "-max_len=65536",
+           "-artifact_prefix=%s/" % crashes] + dictionary(name) + [str(corpus)]
+    t = time.monotonic()
     done = subprocess.run(cmd, capture_output=True, text=True, env=ENV)
-    out = done.stdout + done.stderr
-    runs = [l for l in out.splitlines() if l.startswith("Done ")]
-    return done.returncode, (runs[-1] + "\n" if runs else "") + out[-3000:]
+    measured = time.monotonic() - t
+    text = done.stdout + done.stderr
+    return done.returncode, measured, parse_execs(text), text[-3000:]
 
 
-def write_xml(cases):
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    suite = ET.Element("testsuite", name="fuzz", tests=str(len(cases)),
-                       failures=str(sum(1 for c in cases if c[2] != 0)), errors="0", skipped="0")
-    for name, took, code, text in cases:
-        case = ET.SubElement(suite, "testcase", name=name, time="%.3f" % took)
-        if code != 0:
-            ET.SubElement(case, "failure", message="exit code %d" % code).text = text
+def merge(binary, corpus, work):
+    """Keeps in `corpus` only the inputs that add coverage. Returns (code, text)."""
+    merged = work / "merged"
+    merged.mkdir()
+    done = subprocess.run([str(binary), "-merge=1", str(merged), str(corpus)],
+                          capture_output=True, text=True, env=ENV)
+    if done.returncode != 0:
+        return done.returncode, (done.stdout + done.stderr)[-3000:]
+    kept = [f for f in merged.iterdir() if f.is_file()]
+    if kept:
+        for f in files_of(corpus):
+            os.unlink(f)
+        for f in kept:
+            shutil.move(str(f), str(corpus / f.name))
+    return 0, "%d file(s) kept" % len(kept)
+
+
+def run_target(name, seconds, corpus_dir, crashes_dir, work):
+    """One target: returns a dict with the verdict and the properties."""
+    r = {"name": name, "requested": seconds, "measured": 0.0, "execs": 0, "corpus_files": 0,
+         "kind": None, "text": ""}
+    code, text = build(name, work)
+    if code != 0:
+        r.update(kind="error", text="build failed:\n" + text)
+        return r
+    binary = work / ("fuzz_" + name)
+    corpus = corpus_dir / name
+    crashes = crashes_dir / name
+    crashes.mkdir(parents=True, exist_ok=True)
+    code, text = replay(binary, name, crashes)
+    if code != 0:
+        r.update(kind="failure", text="replay failed:\n" + text)
+        return r
+    seed(corpus, FUZZ / "corpus" / name)
+    code, measured, execs, text = fuzz(binary, name, seconds, corpus, crashes)
+    r.update(measured=measured, execs=execs, text=text)
+    if code != 0:
+        r.update(kind="failure", text="the fuzzer stopped with exit code %d (a crash is in %s):\n%s" % (code, crashes, text))
+    elif measured < MIN_SHARE * seconds:
+        r.update(kind="failure", text="measured %.1f s of %d s requested (under %d %%):\n%s"
+                 % (measured, seconds, MIN_SHARE * 100, text))
+    mcode, mtext = merge(binary, corpus, work)
+    r["corpus_files"] = len(files_of(corpus))
+    if mcode != 0 and r["kind"] is None:
+        r.update(kind="error", text="merge failed:\n" + mtext)
+    return r
+
+
+def write_junit(path, results, rnd_bits):
+    suite = ET.Element("testsuite", name="fuzz", tests=str(len(results)),
+                       failures=str(sum(1 for r in results if r["kind"] == "failure")),
+                       errors=str(sum(1 for r in results if r["kind"] == "error")), skipped="0")
+    props = ET.SubElement(suite, "properties")
+    ET.SubElement(props, "property", name="mmap_rnd_bits", value=rnd_bits)
+    for r in results:
+        case = ET.SubElement(suite, "testcase", classname="fuzz", name=r["name"], time="%.3f" % r["measured"])
+        p = ET.SubElement(case, "properties")
+        for key, value in (("seconds_requested", str(r["requested"])), ("seconds_measured", "%.1f" % r["measured"]),
+                           ("execs", str(r["execs"])), ("corpus_files", str(r["corpus_files"]))):
+            ET.SubElement(p, "property", name=key, value=value)
+        if r["kind"]:
+            ET.SubElement(case, r["kind"], message=r["text"].splitlines()[0] if r["text"] else r["kind"]).text = r["text"]
         else:
-            ET.SubElement(case, "system-out").text = text.splitlines()[0] if text else ""
+            ET.SubElement(case, "system-out").text = r["text"].splitlines()[-1] if r["text"] else ""
     root = ET.Element("testsuites")
     root.append(suite)
-    ET.ElementTree(root).write(RESULTS / "fuzz.xml", encoding="utf-8", xml_declaration=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("build", "run"):
-        print(__doc__, file=sys.stderr)
-        return 2
-    seconds = 60
-    if "--seconds" in argv:
-        seconds = int(argv[argv.index("--seconds") + 1])
-        if seconds < 1:
-            print("--seconds must be 1 or more", file=sys.stderr)
-            return 2
+    ap = argparse.ArgumentParser(prog="fuzz.py", description="Fuzzes the targets of fuzz/ (see the top of this file).")
+    ap.add_argument("--seconds", type=int, required=True, help="seconds of fuzzing in all, divided among the targets")
+    ap.add_argument("--corpus", type=Path, required=True, help="folder that outlives the run: <DIR>/<target>/")
+    ap.add_argument("--crashes", type=Path, required=True, help="folder for the failing inputs: <DIR>/<target>/")
+    ap.add_argument("--junit", type=Path, required=True, help="the JUnit XML file to write")
+    args = ap.parse_args(argv[1:])
     names = targets()
     if not names:
         print("no fuzz/fuzz_*.nim", file=sys.stderr)
         return 2
-    cases = []
-    for name in names:
-        t = time.time()
-        code, text = build(name)
-        cases.append(("build " + name, time.time() - t, code, text[-3000:]))
-        if code != 0:
-            print("build %s failed:\n%s" % (name, text[-3000:]), file=sys.stderr)
-    if argv[1] == "run" and all(c[2] == 0 for c in cases):
-        for name in names:
-            t = time.time()
-            code, text = replay(name)
-            cases.append(("replay " + name, time.time() - t, code, text))
-            if code != 0:
-                print("replay %s failed:\n%s" % (name, text), file=sys.stderr)
-                continue
-            t = time.time()
-            code, text = fuzz(name, seconds)
-            cases.append(("fuzz %s (%d s)" % (name, seconds), time.time() - t, code, text))
-            if code != 0:
-                print("fuzz %s found a fault:\n%s" % (name, text), file=sys.stderr)
-    write_xml(cases)
-    for name, took, code, text in cases:
-        print("%-28s %s  %6.1f s" % (name, "ok  " if code == 0 else "FAIL", took))
-    # measured by the run itself, not the wall clock of a deadline: only the fuzz cases count
-    fuzzed = sum(c[1] for c in cases if c[0].startswith("fuzz "))
-    print("fuzzing that really ran: %.2f hours (%.0f s)" % (fuzzed / 3600, fuzzed))
-    return 0 if all(c[2] == 0 for c in cases) else 1
+    if args.seconds < len(names):
+        print("--seconds must be %d or more (one second for each of the %d targets)" % (len(names), len(names)),
+              file=sys.stderr)
+        return 2
+    stop, rnd_bits = mmap_rnd_bits()
+    if stop:
+        return 1
+    if rnd_bits.startswith("unreadable"):
+        print("vm.mmap_rnd_bits could not be read (not root): not checked", file=sys.stderr)
+    code, text = install_dependencies()
+    if code != 0:
+        print("nimble install --depsOnly failed:\n" + text, file=sys.stderr)
+        return 1
+    args.corpus.mkdir(parents=True, exist_ok=True)
+    args.crashes.mkdir(parents=True, exist_ok=True)
+    results = []
+    with tempfile.TemporaryDirectory(prefix="fuzz-") as tmp:
+        for name, seconds in zip(names, split_seconds(args.seconds, len(names))):
+            work = Path(tmp) / name
+            work.mkdir()
+            r = run_target(name, seconds, args.corpus, args.crashes, work)
+            results.append(r)
+            print("%-12s %-8s requested %5d s  measured %7.1f s  execs %10d  corpus %5d" % (
+                name, r["kind"] or "ok", r["requested"], r["measured"], r["execs"], r["corpus_files"]))
+            if r["kind"]:
+                print(r["text"], file=sys.stderr)
+    write_junit(args.junit, results, rnd_bits)
+    ran = sum(r["measured"] for r in results)
+    print("fuzzing that really ran: %.2f hours (%.0f s)" % (ran / 3600, ran))
+    return 0 if all(r["kind"] is None for r in results) else 1
 
 
 if __name__ == "__main__":
