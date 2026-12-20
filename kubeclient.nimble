@@ -51,5 +51,5 @@ task lint, "Static checks: nim check with the useful warnings as errors, and the
 task coverage, "Line coverage of src/ by every test program (fails below 80 %); JUnit XML in build/coverage-results/":
   exec "python3 -I tools/coverage.py run --min 80"
 
-task fuzz, "Builds the fuzz targets (clang, libFuzzer, ASan, UBSan) and fuzzes each for 60 seconds; JUnit XML in build/fuzz-results/":
-  exec "python3 -I tools/fuzz.py run --seconds 60"
+task fuzz, "Builds the fuzz targets (clang, libFuzzer, ASan, UBSan) and fuzzes the targets for 180 seconds in all (60 each); JUnit XML in build/fuzz-results/":
+  exec "python3 -I tools/fuzz.py --seconds 180 --corpus build/fuzz/corpus --crashes build/fuzz/crashes --junit build/fuzz-results/fuzz.xml"
