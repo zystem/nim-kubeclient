@@ -54,7 +54,7 @@ jobs:
     # AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer (`nimble asan`) on glibc: the CI
     # images of `test` are Alpine (musl), where the sanitizers do not run. A required check of the ruleset `main`: its name must stay as it is, or the ruleset is changed in the same change.
     name: sanitizers (ASan, UBSan, LSan)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,7 +86,7 @@ jobs:
     # ThreadSanitizer (`nimble tsan`); it cannot be in the job above (AddressSanitizer and ThreadSanitizer do not run together).
     # A required check of the ruleset `main` since 2026-12-13: its name must stay as it is, or the ruleset is changed in the same change.
     name: sanitizers (TSan)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,7 +113,7 @@ jobs:
   lint:
     # The compiler's analysis with the useful warnings as errors, and the style check (`tools/lint.py`).
     name: static analysis (nim check)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,7 +138,7 @@ jobs:
     # How much of src/ the tests run (gcc's coverage through the C backend, joined over every test program;
     # `tools/coverage.py`). Fails below 80 % of the lines that hold code.
     name: coverage (lines of src/)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
