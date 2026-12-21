@@ -68,4 +68,4 @@ The tests also run under AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanit
 1. **A token over `http`.** The package sends it when the URL is `http`; `devConfig` exists for that, a kubeconfig may name an `http` server. It was decided (2026-12-17) to keep this and to warn: `newClient` writes a warning to stderr when the server is not on loopback. The warning is not a refusal: a program that ignores stderr still sends the token in clear text.
 2. **TLS is BearSSL's.** It is not fuzzed or audited here.
 3. **Single maintainer.** No second person reviews a change; the checks are the gate ([GOVERNANCE.md](../GOVERNANCE.md)).
-4. **Not run**: an independent security review; a fuzz run of hours (the weekly job of `.github/workflows/fuzz.yml` had not run yet when this was written); arm64.
+4. **Not run**: an independent security review; a fuzz run of hours on a stored corpus (the weekly run is on the owner's Buildbot; its first run, 3611 s, passed on 2026-12-20, see [status.md](status.md)); arm64.

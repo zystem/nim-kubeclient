@@ -1,18 +1,14 @@
 name: Fuzz
 
-# The fuzz targets of fuzz/ (clang, libFuzzer, ASan, UBSan; `tools/fuzz.py`). Two kinds of run:
-#   short  on every pull request and push to main: the shared workflow of zystem/ci, 360 s in all (120 s per target);
-#   long   weekly and on request: 3 hours in all (1 hour per target). The hours that really ran are the sum of the "fuzz ..." cases
-#          in fuzz.xml (the log prints it); a cut run is a failed run, not a pass.
-# Both call `tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE`, the one entry point of a runner.
-# A crash is a fault: its input is in the artifact "fuzz-crashes"; mend the code and put the input in fuzz/regress/.
+# The short run of the fuzz targets of fuzz/ (clang, libFuzzer, ASan, UBSan) on every pull request and push to main: the shared
+# workflow of zystem/ci calls `tools/fuzz.py --seconds N --corpus DIR --crashes DIR --cache DIR --junit FILE`, 360 s in all.
+# The long run (3 hours a week, with the corpus kept between runs) is not on GitHub: it is the builder `fuzz-nim-kubeclient` of
+# the owner's Buildbot (Saturday 06:00 UTC), which calls the same `tools/fuzz.py`. A crash is a fault: mend the code and put
+# the input in fuzz/regress/.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '43 3 * * 1'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,45 +27,3 @@ jobs:
       dockerfile: .clusterfuzzlite/Dockerfile
       cache: true
       cache-key-files: kubeclient.nimble
-
-  long:
-    name: fuzz (long)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 200
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Sanitizer-compatible mmap_rnd_bits
-        run: sudo sysctl -w vm.mmap_rnd_bits=28
-      - run: sudo python3 -I tools/check_mmap_rnd.py
-      - run: sudo apt-get install -y --no-install-recommends clang libclang-rt-18-dev
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: "2.4.0"
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: nimble install --depsOnly -y
-      - run: python3 -I tools/fuzz.py --seconds 10800 --corpus build/fuzz/corpus --crashes build/fuzz/crashes --junit build/fuzz-results/fuzz.xml
-      - run: python3 -I tools/junit_check.py build/fuzz-results fuzz
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: fuzz-results-long
-          path: build/fuzz-results
-          retention-days: 90
-      # the grown corpus: to be looked at, and the useful inputs added to fuzz/corpus/ by hand
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: fuzz-corpus
-          path: build/fuzz/corpus
-          if-no-files-found: ignore
-          retention-days: 90
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: fuzz-crashes
-          path: build/fuzz/crashes
-          if-no-files-found: ignore
-          retention-days: 90

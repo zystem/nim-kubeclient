@@ -2,8 +2,8 @@ name: ClusterFuzzLite
 
 # The same fuzz targets as fuzz.yml, built by ClusterFuzzLite (.clusterfuzzlite/, tools/clusterfuzzlite.py) with the
 # sanitizers address and undefined. This is the form that the OpenSSF Scorecard check "Fuzzing" recognises; the
-# checks that matter for a merge are `fuzz (short)` and the weekly `fuzz (long)` of fuzz.yml, which also keep the
-# corpus and write JUnit XML. No corpus is stored here.
+# check that matters for a merge is `fuzz (short)` of fuzz.yml, which writes JUnit XML; the long run with the
+# corpus is on the owner's Buildbot. No corpus is stored here, and there is no schedule (the run is on pull requests and on request).
 on:
   pull_request:
     paths:
@@ -12,8 +12,6 @@ on:
       - 'tools/clusterfuzzlite.py'
       - '.clusterfuzzlite/**'
       - '.github/workflows/cflite.yml'
-  schedule:
-    - cron: '23 5 * * 4'
   workflow_dispatch:
 
 permissions: read-all
