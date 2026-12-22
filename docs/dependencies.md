@@ -7,7 +7,7 @@ How the project chooses, obtains and tracks what it depends on. This is an expla
 | Dependency | For | How it is held |
 |---|---|---|
 | `bearssl_tls` (brings the `bearssl` fork with TLS 1.3) | TLS 1.3 and 1.2 | pinned to a commit in `kubeclient.nimble`; the maintainer's own package |
-| `yyjson` | JSON | `== 1.0.0` |
+| `yyjson` | JSON | `== 1.0.1` |
 | `unittest2` | the tests only | `== 0.3.0` |
 
 The CI also uses GitHub Actions (pinned by commit hash), base images (by digest) and the Nim toolchain.
