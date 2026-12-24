@@ -1,5 +1,5 @@
 # Package
-version       = "0.5.1"
+version       = "0.5.2"
 author        = "Andrii Zagriadskyi"
 description   = "Small Kubernetes API client: in-cluster config or a kubeconfig (token or client certificate), paged list, get, create, replace, patch, server-side apply, delete"
 license       = "MIT"
@@ -9,8 +9,8 @@ skipDirs      = @["tests", "examples"]
 # Dependencies
 
 requires "nim >= 2.2.12"
-# TLS 1.3 and 1.2 on BearSSL: bearssl_tls 0.1.3, pinned to its commit, the same one nimgrpc 0.10.0 pins (one program cannot hold two commits of one package). It brings zystem/nim-bearssl 0.3.1.4 (the "bearssl" package, the fork with TLS 1.3).
-requires "https://github.com/zystem/nim-bearssl-tls#411348fc98657ac273338b5606151228d5ab35ec"
+# TLS 1.3 and 1.2 on BearSSL: bearssl_tls v0.3.23, pinned to its tag (one program cannot hold two versions of one package, so a program that uses nimgrpc too needs the same one there). It brings the zystem/nim-bearssl fork with TLS 1.3.
+requires "https://github.com/zystem/nim-bearssl-tls#v0.3.23"
 requires "yyjson == 1.0.1"
 requires "unittest2 == 0.3.0"
 

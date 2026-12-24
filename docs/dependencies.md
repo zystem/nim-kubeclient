@@ -6,7 +6,7 @@ How the project chooses, obtains and tracks what it depends on. This is an expla
 
 | Dependency | For | How it is held |
 |---|---|---|
-| `bearssl_tls` (brings the `bearssl` fork with TLS 1.3) | TLS 1.3 and 1.2 | pinned to a commit in `kubeclient.nimble`; the maintainer's own package |
+| `bearssl_tls` (brings the `bearssl` fork with TLS 1.3) | TLS 1.3 and 1.2 | pinned to a tag (`#v0.3.23`) in `kubeclient.nimble`; the maintainer's own package |
 | `yyjson` | JSON | `== 1.0.1` |
 | `unittest2` | the tests only | `== 0.3.0` |
 
@@ -18,12 +18,12 @@ A new dependency needs a reason in the pull request that adds it: what the code 
 
 ## How it is obtained
 
-By nimble, from the package list or from a git URL pinned to a version or a commit (`requires "https://github.com/zystem/nim-bearssl-tls#<commit>"`). A commit pin is used when the package is not in the list or when programs that share it must hold one commit (a program cannot hold two commits of one package). Nothing is copied into this repository.
+By nimble, from the package list or from a git URL pinned to a version or a commit (`requires "https://github.com/zystem/nim-bearssl-tls#<tag or commit>"`). A commit pin is used when the package is not in the list or when programs that share it must hold one commit (a program cannot hold two commits of one package). Nothing is copied into this repository.
 
 ## How it is tracked
 
 - The versions are in `kubeclient.nimble`; a change of one is a pull request that says why.
 - Before each release the maintainer looks at the three packages by hand (their Security tab, their releases, the pinned commit against the newest release) and writes the result in the pull request that sets the date in the changelog ([releasing.md](releasing.md), step 0). No tool reports advisories for Nim packages, so this is manual, and it is the weak point of the process.
 - Renovate keeps the GitHub Actions and the base images up to date; the pinned hashes make a change a visible pull request.
-- The Renovate configuration is the shared Nim preset of the maintainer's `zystem/renovatebot` (`renovate.json`), run by the maintainer's own Renovate; it also tracks a `requires` pin of a package by name or by `URL#tag`, keeps the runner label, and does not touch a minimum (`>=`). The pin of `bearssl_tls` is a commit hash, which it does not follow. Not run for this repository yet: the first run after the repository is added to the preset's list is the first test.
+- The Renovate configuration is the shared Nim preset of the maintainer's `zystem/renovatebot` (`renovate.json`), run by the maintainer's own Renovate; it also tracks a `requires` pin of a package by name or by `URL#tag`, keeps the runner label, and does not touch a minimum (`>=`). The pin of `bearssl_tls` is a tag, so it should follow it (not run). Not run for this repository yet: the first run after the repository is added to the preset's list is the first test.
 - A finding is dealt with by the thresholds in [security-policies.md](security-policies.md).

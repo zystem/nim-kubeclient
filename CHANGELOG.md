@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 - 2026-12-24
+
+Changed:
+- `yyjson` is pinned to 1.0.1 (it was 1.0.0): only the version and a basic-test step of its nimble task changed.
+- `bearssl_tls` is pinned to the tag v0.3.23 (it was the commit 411348f, 0.1.3). A program that uses this package and nimgrpc needs the same `bearssl_tls` in both.
+- A client key that does not belong to the client certificate is now a `KubeError` from `newClient` (`bearssl_tls` v0.3.23 compares them); with 0.1.3 it failed only in the handshake.
+
+No change in `src/`.
+
 ## 0.5.1 - 2026-12-17
 
 Fixed:

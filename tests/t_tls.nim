@@ -262,14 +262,14 @@ suite "a client certificate: what is refused at newClient":
       check "Ed25519" in e.msg
       check "not supported" in e.msg
 
-  test "a certificate with the key of another one: bearssl_tls 0.1.3 does not compare them, so the handshake fails":
+  test "a certificate with the key of another one is refused at newClient (bearssl_tls compares them)":
     for key in ["client-rsa", "client-other"]:
-      let f = mtls()
-      defer: f.stop()
-      let (r, _) = newClient(withCert("https://127.0.0.1:" & f.port, "client", key)).names()
-      check not r.ok
-      checkpoint key & ": " & r.error
-      check r.error.len > 0
+      try:
+        discard newClient(withCert("https://127.0.0.1:1", "client", key))
+        fail()
+      except KubeError as e:
+        checkpoint key & ": " & e.msg
+        check "does not match" in e.msg
 
   test "a certificate without a key, and a key without a certificate":
     var c = withCert("https://127.0.0.1:1", "client", "client")
