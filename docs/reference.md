@@ -25,7 +25,7 @@ Import `kubeclient`. Build with `--threads:on`; `-d:ssl` is not needed (TLS is B
 | `clientKeyFile` / `clientKeyPem` | Its private key: RSA or ECDSA, unencrypted, PKCS#1, SEC1 or PKCS#8. Ed25519 is refused. A certificate needs its key and the key its certificate. | "" |
 | `timeoutMs` | Per request. | 0: 30000 |
 
-All of it is read once, by `newClient`, and a change needs a new client. A client certificate is for an `https` server (an `http` `apiBase` with one is a `KubeError`). With a certificate and no token the server knows the client by its certificate; both may be given. `newClient` does not compare the key with the certificate: a pair that does not belong together fails in the handshake (OpenSSL's server answered with `peer sent fatal alert 47`).
+All of it is read once, by `newClient`, and a change needs a new client. A client certificate is for an `https` server (an `http` `apiBase` with one is a `KubeError`). With a certificate and no token the server knows the client by its certificate; both may be given. `newClient` refuses a key that does not belong to the certificate with a `KubeError` (`bearssl_tls` v0.3.23 compares them; with 0.1.3 such a pair failed only in the handshake).
 
 ### Kubeconfig
 
