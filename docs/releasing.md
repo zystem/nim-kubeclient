@@ -30,4 +30,6 @@ The tag is already pushed. Delete the tag, mend the cause in a pull request, and
 
 ## Status
 
-`v0.5.1` was made with an earlier workflow of this repository (2026-12-19, run 50497035422, success). That workflow was removed on 2026-12-20, and `tools/release.py` lost its `same`, `build` and `bundle` commands. The new `release.yml` calls `zystem/ci` `release-library.yml` (v0.1.2); it was proved by that repository's own releases (v0.1.0 to v0.1.2), and **not run here**: the next release of nim-kubeclient is the first. Not run either: a tag signed by a second maintainer.
+`v0.5.1` was made with an earlier workflow of this repository (2026-12-19, run 50497035422, success). That workflow was removed on 2026-12-20, and `tools/release.py` lost its `same`, `build` and `bundle` commands.
+
+`v0.5.2` is the first release made by the steps above: tagged on 2026-12-24 (commit b9fec11) with the maintainer's key, `tools/release.py check v0.5.2 --main` and `verify v0.5.2` passed before the push, and `release.yml` (run 51649526301, `release-library.yml` of zystem/ci v0.1.2) ended with success: the six test jobs and the release job. The release page has the CHANGELOG section as its notes and no files; GitHub reports the tag object as `verified: true`, reason `valid`. Not run: a release whose tag is signed by a second maintainer; the failure path of the workflow (a tag that is not signed or not on `main`).
