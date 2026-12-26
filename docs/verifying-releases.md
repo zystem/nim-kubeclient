@@ -2,7 +2,7 @@
 
 How to check that a release of nim-kubeclient was made by the maintainer. This is a how-to page for a user; the maintainer's side is [releasing.md](releasing.md).
 
-A release is a **tag `vX.Y.Z` signed with the maintainer's SSH key**, and nothing else: the package is a library that nimble takes from git, so there is no archive, no checksum file and no binary to attach. (`v0.5.1` was made differently: its release page has an archive, a checksum and a signed provenance; see "What was run". Releases from the next one on are only the tag.)
+A release is a **tag `vX.Y.Z` signed with the maintainer's SSH key**, and nothing else: the package is a library that nimble takes from git, so there is no archive, no checksum file and no binary to attach. (`v0.5.1` was made differently, `v0.5.2` and the releases after it are only the tag: its release page has an archive, a checksum and a signed provenance; see "What was run".)
 
 1. **Get the tag and check it against the file of allowed signers** (it holds the key listed below, [allowed_signers](allowed_signers)):
    ```bash
@@ -15,7 +15,7 @@ A release is a **tag `vX.Y.Z` signed with the maintainer's SSH key**, and nothin
 
 ## The maintainer's tag-signing keys
 
-One, an SSH key (ed25519), used for `v0.5.1`:
+One, an SSH key (ed25519), used for `v0.5.1` and `v0.5.2`:
 
 ```
 azystem@gmail.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8dc7MUvkun/14yTINPM/
@@ -29,4 +29,6 @@ Run on 2026-12-19 on `v0.5.1` (tag object 8f7201a, commit 6abba8a): `git tag -v`
 
 `v0.5.1` also has `nim-kubeclient-0.5.1.tar.gz`, its `.sha256` and its `.intoto.jsonl` on the release page (made by a workflow that has since been removed): `sha256sum -c` OK and `gh attestation verify ... --repo zystem/nim-kubeclient` exit code 0 were checked on 2026-12-19. These files are not made for later releases.
 
-Not run: a check on another machine than the maintainer's; a release made only as a tag.
+Run on 2026-12-24 on `v0.5.2` (commit b9fec11, the first release that is only a tag): `git tag -v` with the allowed-signers file and `python3 -I tools/release.py verify v0.5.2` printed `Good "git" signature` with the same key; GitHub's API reports the tag object as `verified: true`, reason `valid`; the release page has no files (`gh release view v0.5.2`).
+
+Not run: a check on another machine than the maintainer's; a tag signed by a second maintainer.
