@@ -68,8 +68,9 @@ proc statusInfo*(body: string; code: int): StatusInfo =
     let m = root.getStr("message")
     if m.len > 0:
       result.message = m
-  except CatchableError:
-    discard
+  except JsonError:
+    # not JSON (a proxy's page, a cut body): the plain message of the status code stays
+    result.message = "HTTP " & $code
 
 proc statusMessage*(body: string; code: int): string =
   statusInfo(body, code).message

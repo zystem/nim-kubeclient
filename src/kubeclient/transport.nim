@@ -123,6 +123,16 @@ proc sendRecords(c: Conn) =
 proc failed(c: Conn): ref IOError =
   newException(IOError, c.tls.errorMessage)
 
+proc sendCloseNotify(c: var Conn): bool =
+  ## close_notify to the server. False when it could not be sent (the socket is gone); the caller
+  ## has its answer already and closes the socket either way.
+  try:
+    c.tls.close()
+    c.sendRecords()
+    true
+  except [IOError, OSError, TlsError]:
+    false
+
 proc tlsReceive(c: var Conn): bool =
   ## More records from the socket into the engine. False when the socket is at its end.
   var chunk: array[16384, byte]
@@ -257,10 +267,7 @@ proc doRequest(tls: TlsConfig; meth: HttpMethod; url, body: string; headers: seq
   if c.tls != nil and not c.tls.isClosed:
     # close_notify: the answer is whole, and a server that keeps TLS 1.2 sessions by id keeps a
     # session only of a connection that was closed properly. Best effort: the answer is ours.
-    try:
-      c.tls.close()
-      c.sendRecords()
-    except CatchableError: discard
+    discard c.sendCloseNotify()
 
 proc newTypedTransport*(cfg: ClusterConfig): TypedTransport =
   ## The token file is read again for every request: a bound token is rotated.
