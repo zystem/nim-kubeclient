@@ -40,6 +40,7 @@ jobs:
       # the exit code is the first verdict; the XML is the second (a result file that is missing or not closed fails)
       - run: python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads
       - run: python3 -I tools/test_junit_check.py
+      - run: python3 -I tools/test_install_nim.py
       - run: python3 -I tools/test_release.py
       - run: python3 -I tools/test_clusterfuzzlite.py
       - run: python3 -I tools/test_fuzz.py
@@ -66,10 +67,8 @@ jobs:
       - name: ASan-compatible mmap_rnd_bits
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - run: sudo python3 -I tools/check_mmap_rnd.py
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: "2.4.0"
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: nimble asan
       # the exit code is the first verdict; the XML is the second
@@ -96,10 +95,8 @@ jobs:
       - name: Sanitizer-compatible mmap_rnd_bits
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - run: sudo python3 -I tools/check_mmap_rnd.py
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: "2.4.0"
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: nimble tsan
       - run: python3 -I tools/junit_check.py build/tsan-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads
@@ -119,10 +116,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: "2.4.0"
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: python3 -I tools/lint.py
       - run: python3 -I tools/junit_check.py build/lint-results lint
@@ -144,10 +139,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: "2.4.0"
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: python3 -I tools/coverage.py run --min 80
       - run: python3 -I tools/junit_check.py build/coverage-results coverage
