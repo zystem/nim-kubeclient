@@ -2,8 +2,8 @@ name: Fuzz
 
 # The short run of the fuzz targets of fuzz/ (clang, libFuzzer, ASan, UBSan) on every pull request and push to main: the shared
 # workflow of zystem/ci calls `tools/fuzz.py --seconds N --corpus DIR --crashes DIR --cache DIR --junit FILE`, 360 s in all.
-# The long run (3 hours a week, with the corpus kept between runs) is not on GitHub: it is the builder `fuzz-nim-kubeclient` of
-# the owner's Buildbot (Saturday 06:00 UTC), which calls the same `tools/fuzz.py`. A crash is a fault: mend the code and put
+# The long run (3 hours a week, with the corpus kept between runs) is not on GitHub: it is the trigger `fuzz-nim-kubeclient-weekly`
+# of CiNim (Buildbot ran it until 2026-12-27), which calls the same `tools/fuzz.py`. A crash is a fault: mend the code and put
 # the input in fuzz/regress/.
 on:
   push:
