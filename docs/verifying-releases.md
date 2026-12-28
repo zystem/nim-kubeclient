@@ -13,15 +13,25 @@ A release is a **tag `vX.Y.Z` signed with the maintainer's SSH key**, and nothin
 2. **Compare the fingerprint** with the one on the maintainer's GitHub profile (Settings → SSH and GPG keys, as a signing key): the file in the repository is only as trustworthy as the repository. GitHub also shows the tag as "Verified".
 3. **Take the source by the tag** in your `.nimble`: `requires "https://github.com/zystem/nim-kubeclient#vX.Y.Z"` (a tag, never a branch).
 
-## The maintainer's tag-signing keys
+## The maintainers' tag-signing keys
 
-One, an SSH key (ed25519), used for `v0.5.1` and `v0.5.2`:
+Two SSH keys (ed25519), one for each maintainer.
+
+The owner's key, used for `v0.5.1` and `v0.5.2`:
 
 ```
 azystem@gmail.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8dc7MUvkun/14yTINPM/
 ```
 
 Its fingerprint is `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`. GitHub has it as a signing key: its API reports the tag object `8f7201a` as `verified: true`, reason `valid` (read on 2026-12-19, `gh api repos/zystem/nim-kubeclient/git/tags/<sha>`).
+
+The key of the second maintainer, `Juliesergienko`, added on 2026-12-28 by the owner's decision. Its principal is `*`, so the key is accepted whatever e-mail the tagger gave, and `namespaces="git"` limits it to signatures made for git (not for any other use of the key):
+
+```
+* namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB7KC9/qbsWxk9Uhvxkzbp0bP8tr60UZM7a+DdjtddsN
+```
+
+Its fingerprint is `SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU`. No tag has been signed with it yet. The first one that is must print `Good "git" signature` with this fingerprint under `git tag -v`, and is checked that way before it is relied on.
 
 ## What was run
 
