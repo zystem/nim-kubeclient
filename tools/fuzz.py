@@ -4,7 +4,7 @@
 usage: fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--cache DIR]
 
 The same four flags in every repository (the one entry point that a runner calls: GitHub on a pull
-request, Buildbot, later CiNim). N seconds are divided among the targets (fuzz/fuzz_<name>.nim).
+request, CiNim; Buildbot until 2026-12-27). N seconds are divided among the targets (fuzz/fuzz_<name>.nim).
 For each target, in this order:
   1. builds it (clang, libFuzzer, AddressSanitizer, UndefinedBehaviorSanitizer) in a temporary folder;
   2. replays every file of fuzz/regress/<name>/, of fuzz/corpus/<name>/ and of CRASHES/<name>/ (the
