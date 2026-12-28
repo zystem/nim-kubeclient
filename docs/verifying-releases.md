@@ -25,10 +25,10 @@ azystem@gmail.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHPp5WWSw0xFjlzPEtln90NY8d
 
 Its fingerprint is `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`. GitHub has it as a signing key: its API reports the tag object `8f7201a` as `verified: true`, reason `valid` (read on 2026-12-19, `gh api repos/zystem/nim-kubeclient/git/tags/<sha>`).
 
-The key of the second maintainer, `Juliesergienko`, added on 2026-12-28 by the owner's decision. Its principal is `*`, so the key is accepted whatever e-mail the tagger gave:
+The key of the second maintainer, `Juliesergienko`, added on 2026-12-28 by the owner's decision. Its principal is `*`, so the key is accepted whatever e-mail the tagger gave, and `namespaces="git"` limits it to signatures made for git (not for any other use of the key):
 
 ```
-* ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB7KC9/qbsWxk9Uhvxkzbp0bP8tr60UZM7a+DdjtddsN
+* namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB7KC9/qbsWxk9Uhvxkzbp0bP8tr60UZM7a+DdjtddsN
 ```
 
 Its fingerprint is `SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU`. No tag has been signed with it yet. The first one that is must print `Good "git" signature` with this fingerprint under `git tag -v`, and is checked that way before it is relied on.
