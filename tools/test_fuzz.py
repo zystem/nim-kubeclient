@@ -54,6 +54,29 @@ class FuzzTool(unittest.TestCase):
         self.assertIsNotNone(cases[1].find("failure"))
         self.assertIsNotNone(cases[2].find("error"))
 
+    def test_git_may_use_the_clones_of_the_cache_that_another_user_made(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            (cache / "nimble" / "pkgcache" / "a").mkdir(parents=True)
+            (cache / "nimble" / "pkgcache" / "b").mkdir()
+            (cache / "nimble" / "pkgcache" / "a_file").write_text("x")
+            env = fuzz.git_env(cache, {"PATH": "/bin"})
+            self.assertEqual(env["GIT_CONFIG_COUNT"], "2")
+            self.assertEqual([(env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i]) for i in range(2)],
+                             [("safe.directory", str(cache / "nimble" / "pkgcache" / "a")),
+                              ("safe.directory", str(cache / "nimble" / "pkgcache" / "b"))])
+            self.assertEqual(env["PATH"], "/bin")
+
+    def test_git_env_adds_to_the_settings_that_are_there_and_names_nothing_without_a_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            (cache / "nimble" / "pkgcache" / "a").mkdir(parents=True)
+            env = fuzz.git_env(cache, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "k", "GIT_CONFIG_VALUE_0": "v"})
+            self.assertEqual(env["GIT_CONFIG_COUNT"], "2")
+            self.assertEqual((env["GIT_CONFIG_KEY_0"], env["GIT_CONFIG_KEY_1"]), ("k", "safe.directory"))
+            self.assertNotIn("GIT_CONFIG_COUNT", fuzz.git_env(None, {}))
+            self.assertNotIn("GIT_CONFIG_COUNT", fuzz.git_env(Path(tmp) / "empty", {}))
+
     def test_refuses_fewer_seconds_than_targets(self):
         with tempfile.TemporaryDirectory() as d:
             argv = ["fuzz.py", "--seconds", "2", "--corpus", d + "/c", "--crashes", d + "/k", "--junit", d + "/j.xml"]
