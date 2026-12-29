@@ -106,12 +106,34 @@ def nim_packages(cache):
     return ["--nimblePath:" + str(cache / "nimble" / "pkgs2")] if cache else []
 
 
+def git_env(cache, environ=None):
+    """The environment for nimble: git may use the clones in the cache although another user made them.
+
+    The cache comes back from a CI cache with the owner of the runner, and the fuzzing runs in a
+    container as another user: git then stops with "detected dubious ownership" (exit code 128) when
+    nimble fetches the tags of a package, so a new version of a dependency could never be taken. Each
+    clone that is already there is named as safe (GIT_CONFIG_COUNT, no file is written); no other
+    folder is, and nothing is switched off.
+    """
+    env = dict(os.environ if environ is None else environ)
+    folders = sorted(d for d in (cache / "nimble" / "pkgcache").iterdir() if d.is_dir()) \
+        if cache and (cache / "nimble" / "pkgcache").is_dir() else []
+    if not folders:
+        return env
+    first = int(env.get("GIT_CONFIG_COUNT", "0"))
+    for i, d in enumerate(folders):
+        env["GIT_CONFIG_KEY_%d" % (first + i)] = "safe.directory"
+        env["GIT_CONFIG_VALUE_%d" % (first + i)] = str(d)
+    env["GIT_CONFIG_COUNT"] = str(first + len(folders))
+    return env
+
+
 def install_dependencies(cache=None):
     """The packages of kubeclient.nimble, fetched before any fuzzing starts (the runner has no step for it)."""
     if cache:
         (cache / "nimble").mkdir(parents=True, exist_ok=True)
     done = subprocess.run(["nimble", "install", "--depsOnly", "-y"] + nimble_dir(cache), cwd=ROOT,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=git_env(cache))
     return done.returncode, (done.stdout + done.stderr)[-3000:]
 
 
