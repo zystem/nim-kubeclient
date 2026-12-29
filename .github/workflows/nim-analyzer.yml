@@ -1,0 +1,25 @@
+name: nim-analyzer
+
+# nim-analyzer (the owner's static analyser of Nim code) runs on src/kubeclient.nim on every pull request and on main.
+# The shared workflow of zystem/ci (pinned by commit hash) runs the image with the Nim 2.4.2 toolchain; SARIF goes to
+# code scanning, the JUnit XML is kept as the artifact `nim-analyzer`. The packages come from tools/analyzer_deps.py.
+# A finding is mended in the code: no rule, file or level is switched off. It is a required check of the ruleset `main`
+# as "nim-analyzer / nim-analyzer" once the first run on main has passed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  nim-analyzer:
+    permissions:
+      contents: read
+      security-events: write
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@390091a38afd23dffadd9974d1804ed102cf46e2 # v0.1.5
+    with:
+      project: src/kubeclient.nim
+      deps-script: tools/analyzer_deps.py
+      args: --path:src
