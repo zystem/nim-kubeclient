@@ -29,7 +29,7 @@ The same targets are also built by ClusterFuzzLite (`.github/workflows/cflite.ym
 
 A release is made as in [docs/releasing.md](docs/releasing.md); `python3 -I tools/test_release.py` tests its check and the check of the tag's signature.
 
-A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them on every pull request and all ten required checks must be green (`test` on two Nim versions, `sanitizers` twice, `fuzz (short)`, `static analysis (nim check)`, `coverage`, `dco`, `CodeQL` for Python and for the workflows) before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads`.
+A change is ready when `test`, `asan`, `tsan` and `lint` pass; the CI runs them on every pull request and all eleven required checks must be green (`test` on two Nim versions, `sanitizers` twice, `fuzz (short)`, `static analysis (nim check)`, `nim-analyzer`, `coverage`, `dco`, `CodeQL` for Python and for the workflows) before a merge. Read the result files, not only the exit code: `python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads`.
 
 ## Rules for a change
 
