@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3 - 2026-12-30
+
+Changed:
+- `unittest2` is pinned to 0.3.1 (it was 0.3.0), for tests only. A program that has this package and also needs `unittest2` 0.3.1 no longer gets a conflict in nimble's solver.
+- Reading the JSON of an HTTP error answer now catches `JsonError` only (it caught every `CatchableError` and dropped it); an answer that is not JSON still gives the plain message `HTTP <code>`.
+- Sending the TLS close-notify at the end of a request now catches only `IOError`, `OSError` and `TlsError` (it caught every `CatchableError` and dropped it). Another error reaches the caller instead of being lost. Both changes were found by nim-analyzer (rule NA008), 2026-12-27.
+
+Not changed: `bearssl_tls` v0.3.23 and `yyjson` 1.0.1. The public API is the same.
+
 ## 0.5.2 - 2026-12-24
 
 Changed:

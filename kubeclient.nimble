@@ -1,5 +1,5 @@
 # Package
-version       = "0.5.2"
+version       = "0.5.3"
 author        = "Andrii Zagriadskyi"
 description   = "Small Kubernetes API client: in-cluster config or a kubeconfig (token or client certificate), paged list, get, create, replace, patch, server-side apply, delete"
 license       = "MIT"
