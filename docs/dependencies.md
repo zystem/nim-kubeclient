@@ -10,7 +10,7 @@ How the project chooses, obtains and tracks what it depends on. This is an expla
 | `yyjson` | JSON | `== 1.0.1` |
 | `unittest2` | the tests only | `== 0.3.0` |
 
-The CI also uses GitHub Actions (pinned by commit hash), base images (by digest) and the Nim toolchain. The Nim compiler comes from the maintainer's mirror of the official Debian image, `ghcr.io/zystem/nim-upstream`, pinned by digest (`tools/install_nim.py` for the CI jobs on the runner, the `.clusterfuzzlite/Dockerfile` for the fuzz image), and from `ghcr.io/zystem/nim` for the `test` matrix; nothing is downloaded from nim-lang.org. The digest in `install_nim.py` is not followed by Renovate, so a new Nim is a change by hand (not run: that change).
+The CI also uses GitHub Actions (pinned by commit hash), base images (by digest) and the Nim toolchain. The Nim compiler comes from the maintainer's mirror of the official Debian image, `ghcr.io/zystem/nim-upstream`, pinned by digest (the one line `COPY --from=ghcr.io/zystem/nim-upstream:<version>@sha256:<digest>` of `.clusterfuzzlite/Dockerfile` names it; the fuzz image uses it, and `tools/install_nim.py` reads the same line for the CI jobs on the runner), and from `ghcr.io/zystem/nim` for the `test` matrix; nothing is downloaded from nim-lang.org. Renovate updates that line, so a new Nim is one pull request (not run: Renovate's first pull request for it, #69, is the first test).
 
 ## How a dependency is chosen
 

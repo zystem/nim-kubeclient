@@ -67,7 +67,7 @@ jobs:
       - name: ASan-compatible mmap_rnd_bits
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - run: sudo python3 -I tools/check_mmap_rnd.py
-      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      # Nim from the mirror ghcr.io/zystem/nim-upstream, by digest (the image of .clusterfuzzlite/Dockerfile); nim-lang.org is not used (it answered 522 on 2026-12-25)
       - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: nimble asan
@@ -95,7 +95,7 @@ jobs:
       - name: Sanitizer-compatible mmap_rnd_bits
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - run: sudo python3 -I tools/check_mmap_rnd.py
-      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      # Nim from the mirror ghcr.io/zystem/nim-upstream, by digest (the image of .clusterfuzzlite/Dockerfile); nim-lang.org is not used (it answered 522 on 2026-12-25)
       - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: nimble tsan
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      # Nim from the mirror ghcr.io/zystem/nim-upstream, by digest (the image of .clusterfuzzlite/Dockerfile); nim-lang.org is not used (it answered 522 on 2026-12-25)
       - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: python3 -I tools/lint.py
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Nim 2.4.0 from the mirror ghcr.io/zystem/nim-upstream, by digest; nim-lang.org is not used (it answered 522 on 2026-12-25)
+      # Nim from the mirror ghcr.io/zystem/nim-upstream, by digest (the image of .clusterfuzzlite/Dockerfile); nim-lang.org is not used (it answered 522 on 2026-12-25)
       - run: python3 -I tools/install_nim.py
       - run: nimble install --depsOnly -y
       - run: python3 -I tools/coverage.py run --min 80
