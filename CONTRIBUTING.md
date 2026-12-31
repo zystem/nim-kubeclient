@@ -9,7 +9,7 @@ Thank you for a bug report, a test, a fix or a document. By sending a change you
 
 ## Build and test
 
-You need Nim 2.2 or newer (the CI runs 2.2.12 and 2.4.2), `nimble`, and `python3` (the fake API server and the tools are Python).
+You need Nim 2.2 or newer (the CI runs 2.2.14 and 2.4.4), `nimble`, and `python3` (the fake API server and the tools are Python).
 
 ```bash
 nimble install --depsOnly
