@@ -2,7 +2,7 @@ name: nim-analyzer
 
 # nim-analyzer (the owner's static analyser of Nim code) runs on src/kubeclient.nim on every pull request and on main.
 # The shared workflow of zystem/ci (pinned by commit hash) runs the image with the Nim 2.4.2 toolchain; SARIF goes to
-# code scanning, the JUnit XML is kept as the artifact `nim-analyzer`. The packages come from tools/analyzer_deps.py.
+# code scanning, the JUnit XML is kept as the artifact `nim-analyzer`. The packages come from `nimble install --depsOnly` in the Nim image below (nimble-deps).
 # A finding is mended in the code: no rule, file or level is switched off. It is a required check of the ruleset `main`
 # as "nim-analyzer / nim-analyzer" once the first run on main has passed.
 on:
@@ -18,8 +18,10 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: zystem/ci/.github/workflows/nim-analyzer.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@c67981f49812c00dd958b433df9c6ef9ec0dbc01 # v0.1.7
     with:
       project: src/kubeclient.nim
-      deps-script: tools/analyzer_deps.py
+      nimble-deps: true
+      # the same mirror image as .clusterfuzzlite/Dockerfile (there is no Dockerfile in the root)
+      nim-image: ghcr.io/zystem/nim-upstream:2.4.4@sha256:b1a122dab489df93c0d16aaf3875933f756f8241e3e4932296d7727b26b0a127
       args: --path:src
