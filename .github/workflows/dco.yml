@@ -11,4 +11,4 @@ permissions:
 
 jobs:
   dco:
-    uses: zystem/ci/.github/workflows/dco.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
+    uses: zystem/ci/.github/workflows/dco.yml@bb65fd50059b8268489ecbe1dabde18222042cce # v0.1.8
