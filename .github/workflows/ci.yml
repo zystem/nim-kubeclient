@@ -60,7 +60,7 @@ jobs:
     name: test (unittest2 0.3.1)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: ghcr.io/zystem/nim:2.2.14-alpine@sha256:a5a0cc9c6557845420551d0dc6213263a9b0c222e22f134258ca5053214e8b15
+    container: ghcr.io/zystem/nim:2.4.4-alpine@sha256:684b8d15fa41f6ddc6430756040c11aea6c7fb173f3eb580d28179b6e7d47a4f
     steps:
       - run: apk add --no-cache gcc musl-dev git python3 openssl openssh-keygen
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
