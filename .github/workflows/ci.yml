@@ -53,6 +53,33 @@ jobs:
           path: build/test-results
           retention-days: 14
 
+  unittest2-floor:
+    # `requires "unittest2 >= 0.3.1"` is a range, so a dependant may hold any version from 0.3.1 up. The `test` jobs take the newest
+    # one (nimble does that by itself); this job installs the lowest first and proves that the tests ran against that one only.
+    # Nim 2.2.14 is the floor tested; the image is the one of the `test` matrix.
+    name: test (unittest2 0.3.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: ghcr.io/zystem/nim:2.2.14-alpine@sha256:a5a0cc9c6557845420551d0dc6213263a9b0c222e22f134258ca5053214e8b15
+    steps:
+      - run: apk add --no-cache gcc musl-dev git python3 openssl openssh-keygen
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: nimble install -y unittest2@0.3.1
+      - run: nimble install --depsOnly -y
+      - run: nimble test
+      - run: python3 -I tools/check_pkg_version.py unittest2 0.3.1
+      - run: python3 -I tools/junit_check.py build/test-results t_paths t_client t_config t_http t_tls t_kubeconfig t_httpread t_threads
+      - run: python3 -I tools/test_check_pkg_version.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-unittest2-floor
+          path: build/test-results
+          retention-days: 14
+
   sanitizers:
     # AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer (`nimble asan`) on glibc: the CI
     # images of `test` are Alpine (musl), where the sanitizers do not run. A required check of the ruleset `main`: its name must stay as it is, or the ruleset is changed in the same change.
