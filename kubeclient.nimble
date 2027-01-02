@@ -12,7 +12,7 @@ requires "nim >= 2.2.12"
 # TLS 1.3 and 1.2 on BearSSL: bearssl_tls v0.3.23, pinned to its tag (one program cannot hold two versions of one package, so a program that uses nimgrpc too needs the same one there). It brings the zystem/nim-bearssl fork with TLS 1.3.
 requires "https://github.com/zystem/nim-bearssl-tls#v0.3.23"
 requires "yyjson == 1.0.1"
-requires "unittest2 == 0.3.1"
+requires "unittest2 >= 0.3.1"
 
 # Tasks
 

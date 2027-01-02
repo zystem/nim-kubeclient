@@ -8,7 +8,7 @@ How the project chooses, obtains and tracks what it depends on. This is an expla
 |---|---|---|
 | `bearssl_tls` (brings the `bearssl` fork with TLS 1.3) | TLS 1.3 and 1.2 | pinned to a tag (`#v0.3.23`) in `kubeclient.nimble`; the maintainer's own package |
 | `yyjson` | JSON | `== 1.0.1` |
-| `unittest2` | the tests only | `== 0.3.0` |
+| `unittest2` | the tests only | `>= 0.3.1`, a range: a package that depends on kubeclient keeps its own exact pin. The CI tests the newest (the `test` jobs) and the lowest, 0.3.1 (job `test (unittest2 0.3.1)`, which checks with `tools/check_pkg_version.py` that only that version was installed) |
 
 The CI also uses GitHub Actions (pinned by commit hash), base images (by digest) and the Nim toolchain. The Nim compiler comes from the maintainer's mirror of the official Debian image, `ghcr.io/zystem/nim-upstream`, pinned by digest (the one line `COPY --from=ghcr.io/zystem/nim-upstream:<version>@sha256:<digest>` of `.clusterfuzzlite/Dockerfile` names it; the fuzz image uses it, and `tools/install_nim.py` reads the same line for the CI jobs on the runner), and from `ghcr.io/zystem/nim` for the `test` matrix; nothing is downloaded from nim-lang.org. Renovate updates that line, so a new Nim is one pull request (not run: Renovate's first pull request for it, #69, is the first test).
 
